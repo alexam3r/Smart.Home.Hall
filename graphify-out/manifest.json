@@ -12,9 +12,9 @@
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1797117467.187154,
-    "seen": 1797117513.111259,
-    "ast_hash": "36785c14f0233d7f654aa1f36140c302",
+    "mtime": 1797118024.95132,
+    "seen": 1797118052.7113209,
+    "ast_hash": "f54b8ca84a3c898929d1949f7d559612",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
@@ -30,9 +30,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797117467.2361553,
-    "seen": 1797117513.111266,
-    "ast_hash": "948d52dcefcf490d06299bebe0b9d73e",
+    "mtime": 1797118024.9253192,
+    "seen": 1797118052.7113247,
+    "ast_hash": "7e1101ab86d56c094b628ecfe8770dd4",
     "semantic_hash": ""
   },
   "docs/freeze-analysis.md": {
@@ -234,9 +234,9 @@
     "semantic_hash": ""
   },
   "docs/hardware-test-report.md": {
-    "mtime": 1792527889.028289,
-    "seen": 1792527901.3647406,
-    "ast_hash": "94c57c35ce7cebcd514463f8c87229a9",
+    "mtime": 1797118025.0123217,
+    "seen": 1797118052.7113264,
+    "ast_hash": "7cfa119ae26f38f4512e823071e4df7c",
     "semantic_hash": ""
   },
   "include/core/MqttRouter.h": {
@@ -270,9 +270,9 @@
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-12-13-neon-refactoring.md": {
-    "mtime": 1797112933.0163977,
-    "seen": 1797113392.5406682,
-    "ast_hash": "1d2245cf07a873055822f8d0599f1c5e",
+    "mtime": 1797118024.9793208,
+    "seen": 1797118052.7113295,
+    "ast_hash": "9727e85943e54eb3ee1a9de5eb9bfe85",
     "semantic_hash": ""
   },
   "include/core/Am2320Protocol.h": {
