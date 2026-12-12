@@ -13,17 +13,25 @@
 #include "core/LightController.h"
 #include "core/StatePublisher.h"
 #include "core/TelemetryFormatter.h"
+#include "core/TimeUtils.h"
 #include "hal/ArduinoPwm.h"
 #include "hal/ArduinoRelay.h"
 #include "hal/ArduinoSensors.h"
 
 namespace {
 
+inline uint64_t nowMs() {
+    return micros64() / 1000ULL;
+}
+
 constexpr SensorConfig kSensorConfig{
     cfg::FLOOR_INTERVAL_MS,
     cfg::FLOOR_CONVERSION_MS,
+    cfg::FLOOR_READY_POLL_MS,
+    cfg::FLOOR_MAX_INVALID_STREAK,
     cfg::AIR_INTERVAL_MS,
     cfg::PIR_WARMUP_MS,
+    cfg::PIR_DEBOUNCE_MS,
 };
 
 constexpr LightConfig kLightConfig{
@@ -97,22 +105,22 @@ public:
     }
 
     void onLightPower(bool on) override {
-        if (light_ != nullptr) light_->setPower(on, millis());
+        if (light_ != nullptr) light_->setPower(on, nowMs());
     }
     void onLightBrightness(uint8_t percent) override {
-        if (light_ != nullptr) light_->setBrightness(percent, millis());
+        if (light_ != nullptr) light_->setBrightness(percent, nowMs());
     }
     void onLightMotionMode(bool on) override {
-        if (light_ != nullptr) light_->setMotionMode(on, millis());
+        if (light_ != nullptr) light_->setMotionMode(on, nowMs());
     }
     void onFloorPower(bool on) override {
-        if (floor_ != nullptr) floor_->setMaster(on, millis());
+        if (floor_ != nullptr) floor_->setMaster(on, nowMs());
     }
     void onFloorMotionMode(bool on) override {
-        if (floor_ != nullptr) floor_->setMotionMode(on, millis());
+        if (floor_ != nullptr) floor_->setMotionMode(on, nowMs());
     }
     void onFloorTargetTemp(float targetC) override {
-        if (floor_ != nullptr) floor_->setTarget(targetC, millis());
+        if (floor_ != nullptr) floor_->setTarget(targetC, nowMs());
     }
 
 private:
@@ -159,11 +167,12 @@ NetworkManager network(commandSink, networkEvents, WIFI_SSID, WIFI_PASS, MQTT_US
 
 SensorManager sensors(sensorBus, 0, kSensorConfig);
 
-uint32_t lastSensorLogMs = 0;
-uint32_t lastFloorSampleMs = 0;
-uint32_t lastTelemetryMs = 0;
+uint64_t lastSensorLogMs = 0;
+uint32_t lastFloorSampleSeq = 0;
+bool lastFloorValid = false;
+uint64_t lastTelemetryMs = 0;
 
-void publishTelemetry(uint32_t now, const SensorSnapshot& snapshot) {
+void publishTelemetry(uint64_t now, const SensorSnapshot& snapshot) {
     TelemetryData data{};
     data.lightOn = light.isOn();
     data.lightMotionMode = light.motionMode();
@@ -173,7 +182,7 @@ void publishTelemetry(uint32_t now, const SensorSnapshot& snapshot) {
 
     const bool floorFresh =
         snapshot.floorValid &&
-        static_cast<uint32_t>(now - snapshot.floorSampleMs) < cfg::FLOOR_STALE_TIMEOUT_MS;
+        argon::elapsedMs(now, snapshot.floorSampleMs) < cfg::FLOOR_STALE_TIMEOUT_MS;
     data.floorValid = floorFresh;
     data.floorTempC = snapshot.floorTempC;
     data.airValid = snapshot.airValid;
@@ -182,7 +191,7 @@ void publishTelemetry(uint32_t now, const SensorSnapshot& snapshot) {
 
     data.pirRaw = snapshot.pirRaw;
     data.sinceMoveS = light.secondsSinceActivity(now);
-    data.uptimeS = now / 1000;
+    data.uptimeS = now / 1000ULL;
     data.heapBytes = ESP.getFreeHeap();
 
     char buffer[cfg::TELEMETRY_BUFFER_SIZE];
@@ -202,26 +211,32 @@ void setup() {
 
     commandSink.attach(&light, &floorThermostat);
     networkEvents.attach(&network);
-    network.begin();
+    network.begin(nowMs());
 
     Serial.printf("[SYS] %s ready\n", cfg::FW_VERSION);
 }
 
 void loop() {
-    uint32_t now = millis();
+    uint64_t now = nowMs();
 
     network.update(now);
     // В MQTT-callback время могло уйти вперёд — обновляем now,
     // чтобы не передать контроллерам устаревшую метку.
-    now = millis();
+    now = nowMs();
     sensors.update(now);
     const SensorSnapshot& snapshot = sensors.snapshot();
 
     if (!snapshot.floorValid) {
-        floorThermostat.onSensorInvalid(now);
-    } else if (snapshot.floorSampleMs != lastFloorSampleMs) {
-        lastFloorSampleMs = snapshot.floorSampleMs;
-        floorThermostat.onSample(snapshot.floorTempC, snapshot.floorSampleMs);
+        if (lastFloorValid) {
+            floorThermostat.onSensorInvalid(now);
+            lastFloorValid = false;
+        }
+    } else {
+        lastFloorValid = true;
+        if (snapshot.floorSampleSeq != lastFloorSampleSeq) {
+            lastFloorSampleSeq = snapshot.floorSampleSeq;
+            floorThermostat.onSample(snapshot.floorTempC, snapshot.floorSampleMs);
+        }
     }
 
     if (sensors.takeMotionStarted()) {
@@ -242,12 +257,12 @@ void loop() {
         statePublisher.flush(network);
     }
 
-    if (now - lastTelemetryMs >= cfg::TELEMETRY_INTERVAL_MS) {
+    if (argon::elapsedMs(now, lastTelemetryMs) >= cfg::TELEMETRY_INTERVAL_MS) {
         lastTelemetryMs = now;
         publishTelemetry(now, snapshot);
     }
 
-    if (now - lastSensorLogMs >= cfg::SENSOR_LOG_INTERVAL_MS) {
+    if (argon::elapsedMs(now, lastSensorLogMs) >= cfg::SENSOR_LOG_INTERVAL_MS) {
         lastSensorLogMs = now;
         Serial.printf("[SENS] floor=%.1fC raw=%.1fC valid=%d air=%.1fC/%.1f%% valid=%d pir=%d\n",
                       static_cast<double>(snapshot.floorTempC),

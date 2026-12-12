@@ -350,6 +350,25 @@ void test_motion_mode_notifies_observer() {
     TEST_ASSERT_EQUAL_INT(2, observer.motionChanges);
 }
 
+void test_long_uptime_over_50_days_respects_timeouts() {
+    FakeRelay relay;
+    FakeObserver observer;
+    FloorThermostat floor(relay, observer, kCfg, 0);
+
+    // Простой 57+ суток: окно активности истекло, но после команды работает корректно.
+    constexpr uint64_t kLongTimeMs = 5000000000ULL;
+    floor.update(kLongTimeMs);
+    TEST_ASSERT_FALSE(floor.heat());
+
+    floor.setMaster(true, kLongTimeMs);
+    floor.onSample(28.0f, kLongTimeMs);
+    TEST_ASSERT_TRUE(floor.heat());
+
+    floor.update(kLongTimeMs + 2000ULL);
+    TEST_ASSERT_FALSE(floor.master());
+    TEST_ASSERT_FALSE(floor.heat());
+}
+
 }  // namespace
 
 int main(int, char **) {
@@ -372,5 +391,6 @@ int main(int, char **) {
     RUN_TEST(test_target_quantizes_to_tenths_and_notifies_observer);
     RUN_TEST(test_hard_max_temp_turns_heat_off_unconditionally);
     RUN_TEST(test_motion_mode_notifies_observer);
+    RUN_TEST(test_long_uptime_over_50_days_respects_timeouts);
     return UNITY_END();
 }

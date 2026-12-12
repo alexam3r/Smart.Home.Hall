@@ -6,20 +6,30 @@
 #include "Config.h"
 
 ArduinoSensors::ArduinoSensors()
-    : oneWire_(cfg::PIN_DS18B20), floorSensors_(&oneWire_), am2320_() {}
+    : oneWire_(cfg::PIN_DS18B20), floorSensors_(&oneWire_) {}
 
 void ArduinoSensors::begin() {
     Wire.begin(cfg::PIN_SDA, cfg::PIN_SCL);
     Wire.setClock(100000);
 
-    am2320_.begin();
     floorSensors_.begin();
     // Преобразование запускается отдельно, ожидание — в SensorManager.
     floorSensors_.setWaitForConversion(false);
-    Serial.printf("[SENS] DS18B20 devices=%u\n", floorSensors_.getDeviceCount());
+    scanFloorAddress();
+    Serial.printf("[SENS] DS18B20 devices=%u cached=%d\n", floorSensors_.getDeviceCount(),
+                  static_cast<int>(hasFloorAddr_));
+}
+
+void ArduinoSensors::scanFloorAddress() {
+    hasFloorAddr_ = floorSensors_.getAddress(floorAddr_, 0);
 }
 
 void ArduinoSensors::requestFloorConversion() {
+    if (!hasFloorAddr_) {
+        floorSensors_.begin();
+        floorSensors_.setWaitForConversion(false);
+        scanFloorAddress();
+    }
     floorSensors_.requestTemperatures();
 }
 
@@ -28,23 +38,32 @@ bool ArduinoSensors::isFloorConversionReady() {
 }
 
 float ArduinoSensors::readFloorTempC() {
-    return floorSensors_.getTempCByIndex(0);
+    if (!hasFloorAddr_) {
+        return DEVICE_DISCONNECTED_C;
+    }
+    const float tempC = floorSensors_.getTempC(floorAddr_);
+    if (tempC == DEVICE_DISCONNECTED_C) {
+        // При потере связи сбросим кэш, чтобы пересканировать шину при следующем цикле.
+        hasFloorAddr_ = false;
+    }
+    return tempC;
 }
 
-bool ArduinoSensors::readAir(float& tempC, float& humPct) {
-    // readRegister32 сам выполняет пробуждение AM2320; отдельный ACK-чек
-    // до пробуждения ненадёжен (спящий датчик может не ответить).
-    const uint32_t data = am2320_.readRegister32(0x00);
-    if (data == 0xFFFFFFFFu) {
-        return false;
-    }
+void ArduinoSensors::startAirRead(uint64_t now) {
+    am2320_.start(now);
+}
 
-    const int16_t rawTemp = (data & 0x8000u)
-                                ? static_cast<int16_t>(-static_cast<int16_t>(data & 0x7FFFu))
-                                : static_cast<int16_t>(data & 0xFFFFu);
-    tempC = static_cast<float>(rawTemp) / 10.0f;
-    humPct = static_cast<float>(data >> 16) / 10.0f;
-    return true;
+AirReadStatus ArduinoSensors::pollAirRead(uint64_t now, float& tempC, float& humPct) {
+    switch (am2320_.poll(now, tempC, humPct)) {
+        case Am2320Status::Ready:
+            return AirReadStatus::Ready;
+        case Am2320Status::Pending:
+            return AirReadStatus::Pending;
+        case Am2320Status::Idle:
+        case Am2320Status::Error:
+        default:
+            return AirReadStatus::Error;
+    }
 }
 
 bool ArduinoSensors::readPir() {

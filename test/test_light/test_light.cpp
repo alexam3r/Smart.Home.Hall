@@ -231,6 +231,20 @@ void test_motion_turns_light_on_only_in_motion_mode() {
     TEST_ASSERT_EQUAL_INT(1, observer.stateChanges);
 }
 
+void test_long_uptime_over_50_days_does_not_wrap_activity() {
+    FakePwm pwm;
+    FakeObserver observer;
+    LightController light(pwm, observer, kCfg, 0);
+
+    // 57+ суток без активности (выше предела 2^31 и 2^32 мс).
+    constexpr uint64_t kLongTimeMs = 5000000000ULL;
+    TEST_ASSERT_EQUAL_UINT64(5000000ULL, light.secondsSinceActivity(kLongTimeMs));
+
+    light.setPower(true, kLongTimeMs);
+    light.update(kLongTimeMs + 2000ULL);
+    TEST_ASSERT_EQUAL_UINT16(1023, pwm.duty);
+}
+
 }  // namespace
 
 int main(int, char **) {
@@ -246,5 +260,6 @@ int main(int, char **) {
     RUN_TEST(test_late_update_catches_up_without_overshoot);
     RUN_TEST(test_stale_loop_time_does_not_skip_reverse_fade);
     RUN_TEST(test_motion_turns_light_on_only_in_motion_mode);
+    RUN_TEST(test_long_uptime_over_50_days_does_not_wrap_activity);
     return UNITY_END();
 }

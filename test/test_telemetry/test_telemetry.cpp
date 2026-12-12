@@ -50,9 +50,26 @@ void test_invalid_sensors_are_null() {
         buffer);
 }
 
+void test_64bit_uptime_and_since_move_over_50_days() {
+    TelemetryData data{};
+    data.sinceMoveS = 5000000ULL;
+    data.uptimeS = 5000000ULL;
+
+    char buffer[512];
+    formatTelemetry(data, buffer, sizeof(buffer));
+
+    TEST_ASSERT_EQUAL_STRING(
+        "{\"light_state\":\"OFF\",\"light_move_state\":\"OFF\",\"floor_state\":\"OFF\","
+        "\"floor_move_state\":\"OFF\",\"floor_heat_state\":\"OFF\",\"floor_temp\":null,"
+        "\"air_temp\":null,\"air_hum\":null,\"pir_raw\":false,\"since_move_s\":5000000,"
+        "\"uptime\":5000000,\"heap\":0}",
+        buffer);
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_full_json_has_fixed_key_order);
     RUN_TEST(test_invalid_sensors_are_null);
+    RUN_TEST(test_64bit_uptime_and_since_move_over_50_days);
     return UNITY_END();
 }

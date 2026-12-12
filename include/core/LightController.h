@@ -27,23 +27,23 @@ struct LightConfig {
 
 class LightController {
 public:
-    LightController(IPwmOutput& pwm, ILightObserver& observer, LightConfig config, uint32_t now);
+    LightController(IPwmOutput& pwm, ILightObserver& observer, LightConfig config, uint64_t now);
 
-    void setPower(bool on, uint32_t now);
-    void setBrightness(uint8_t percent, uint32_t now);
-    void setMotionMode(bool on, uint32_t now);
-    void onMotion(uint32_t now);
-    void update(uint32_t now);
+    void setPower(bool on, uint64_t now);
+    void setBrightness(uint8_t percent, uint64_t now);
+    void setMotionMode(bool on, uint64_t now);
+    void onMotion(uint64_t now);
+    void update(uint64_t now);
 
     bool isOn() const { return on_; }
     bool motionMode() const { return motionMode_; }
     uint8_t brightness() const { return userBrightness_; }
     bool isFading() const { return fading_; }
-    uint32_t secondsSinceActivity(uint32_t now) const;
+    uint64_t secondsSinceActivity(uint64_t now) const;
 
 private:
-    void startFade(float target, uint32_t now);
-    void applyAutoOff(uint32_t now);
+    void startFade(float target, uint64_t now);
+    void applyAutoOff(uint64_t now);
     uint16_t dutyFor(float percent) const;
     uint32_t timeoutMs() const;
 
@@ -58,8 +58,8 @@ private:
     float current_ = 0.0f;
     float start_ = 0.0f;
     float target_ = 0.0f;
-    uint32_t fadeStartMs_ = 0;
-    uint32_t lastStepMs_ = 0;
-    uint32_t lastActivityMs_ = 0;
+    uint64_t fadeStartMs_ = 0;
+    uint64_t lastStepMs_ = 0;
+    uint64_t lastActivityMs_ = 0;
     bool fading_ = false;
 };

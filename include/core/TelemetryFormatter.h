@@ -17,8 +17,8 @@ struct TelemetryData {
     float airHumPct;
 
     bool pirRaw;
-    uint32_t sinceMoveS;
-    uint32_t uptimeS;
+    uint64_t sinceMoveS;
+    uint64_t uptimeS;
     uint32_t heapBytes;
 };
 

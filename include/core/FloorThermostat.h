@@ -30,15 +30,15 @@ struct FloorConfig {
 
 class FloorThermostat {
 public:
-    FloorThermostat(IRelayOutput& relay, IFloorObserver& observer, FloorConfig config, uint32_t now);
+    FloorThermostat(IRelayOutput& relay, IFloorObserver& observer, FloorConfig config, uint64_t now);
 
-    void setMaster(bool on, uint32_t now);
-    void setMotionMode(bool on, uint32_t now);
-    bool setTarget(float targetC, uint32_t now);
-    void onMotion(uint32_t now);
-    void onSample(float floorTempC, uint32_t now);
-    void onSensorInvalid(uint32_t now);
-    void update(uint32_t now);
+    void setMaster(bool on, uint64_t now);
+    void setMotionMode(bool on, uint64_t now);
+    bool setTarget(float targetC, uint64_t now);
+    void onMotion(uint64_t now);
+    void onSample(float floorTempC, uint64_t now);
+    void onSensorInvalid(uint64_t now);
+    void update(uint64_t now);
 
     bool master() const { return master_; }
     bool heat() const { return heat_; }
@@ -46,7 +46,7 @@ public:
     float target() const { return target_; }
 
 private:
-    void recomputeHeat(uint32_t now);
+    void recomputeHeat(uint64_t now);
     uint32_t windowTimeoutMs() const;
 
     IRelayOutput& relay_;
@@ -60,6 +60,6 @@ private:
 
     bool hasSample_ = false;
     float floorTempC_ = 0.0f;
-    uint32_t lastValidSampleMs_ = 0;
-    uint32_t lastActivityMs_ = 0;
+    uint64_t lastValidSampleMs_ = 0;
+    uint64_t lastActivityMs_ = 0;
 };

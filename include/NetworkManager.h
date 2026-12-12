@@ -22,8 +22,8 @@ public:
                    const char* wifiPassword, const char* mqttUser, const char* mqttPassword,
                    const char* clientId);
 
-    void begin();
-    void update(uint32_t now);
+    void begin(uint64_t now);
+    void update(uint64_t now);
 
     bool connected();
     bool publish(const char* topic, const char* payload, bool retained) override;
@@ -50,9 +50,9 @@ private:
     bool everConnected_ = false;
     bool attempted_ = false;
     bool lost_ = false;
-    uint32_t lostAtMs_ = 0;
-    uint32_t lastAttemptMs_ = 0;
-    uint32_t lastWifiAttemptMs_ = 0;
+    uint64_t lostAtMs_ = 0;
+    uint64_t lastAttemptMs_ = 0;
+    uint64_t lastWifiAttemptMs_ = 0;
     uint32_t reconnectCount_ = 0;
 
     static NetworkManager* instance_;

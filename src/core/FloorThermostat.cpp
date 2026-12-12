@@ -3,16 +3,17 @@
 #include <cmath>
 
 #include "core/SensorLimits.h"
+#include "core/TimeUtils.h"
 
 FloorThermostat::FloorThermostat(IRelayOutput& relay, IFloorObserver& observer,
-                                 FloorConfig config, uint32_t now)
+                                 FloorConfig config, uint64_t now)
     : relay_(relay),
       observer_(observer),
       config_(config),
       target_(config.defaultTargetC),
       lastActivityMs_(now) {}
 
-void FloorThermostat::setMaster(bool on, uint32_t now) {
+void FloorThermostat::setMaster(bool on, uint64_t now) {
     lastActivityMs_ = now;
     if (master_ != on) {
         master_ = on;
@@ -21,7 +22,7 @@ void FloorThermostat::setMaster(bool on, uint32_t now) {
     recomputeHeat(now);
 }
 
-void FloorThermostat::setMotionMode(bool on, uint32_t now) {
+void FloorThermostat::setMotionMode(bool on, uint64_t now) {
     lastActivityMs_ = now;
     if (motionMode_ != on) {
         motionMode_ = on;
@@ -30,7 +31,7 @@ void FloorThermostat::setMotionMode(bool on, uint32_t now) {
     recomputeHeat(now);
 }
 
-bool FloorThermostat::setTarget(float targetC, uint32_t now) {
+bool FloorThermostat::setTarget(float targetC, uint64_t now) {
     if (!std::isfinite(targetC) || targetC < config_.minTargetC || targetC > config_.maxTargetC) {
         return false;
     }
@@ -45,7 +46,7 @@ bool FloorThermostat::setTarget(float targetC, uint32_t now) {
     return true;
 }
 
-void FloorThermostat::onMotion(uint32_t now) {
+void FloorThermostat::onMotion(uint64_t now) {
     lastActivityMs_ = now;
     if (motionMode_ && !master_) {
         master_ = true;
@@ -54,7 +55,7 @@ void FloorThermostat::onMotion(uint32_t now) {
     recomputeHeat(now);
 }
 
-void FloorThermostat::onSample(float floorTempC, uint32_t now) {
+void FloorThermostat::onSample(float floorTempC, uint64_t now) {
     if (!argon::isValidFloorTemp(floorTempC)) {
         return;
     }
@@ -64,28 +65,28 @@ void FloorThermostat::onSample(float floorTempC, uint32_t now) {
     recomputeHeat(now);
 }
 
-void FloorThermostat::onSensorInvalid(uint32_t now) {
+void FloorThermostat::onSensorInvalid(uint64_t now) {
     hasSample_ = false;
     recomputeHeat(now);
 }
 
-void FloorThermostat::update(uint32_t now) {
-    const int32_t idle = static_cast<int32_t>(now - lastActivityMs_);
-    if (master_ && idle >= static_cast<int32_t>(windowTimeoutMs())) {
+void FloorThermostat::update(uint64_t now) {
+    const uint64_t idle = argon::elapsedMs(now, lastActivityMs_);
+    if (master_ && idle >= static_cast<uint64_t>(windowTimeoutMs())) {
         master_ = false;
         observer_.onMasterChanged(false);
     }
     recomputeHeat(now);
 }
 
-void FloorThermostat::recomputeHeat(uint32_t now) {
+void FloorThermostat::recomputeHeat(uint64_t now) {
     bool next = heat_;
 
     const bool windowActive =
-        static_cast<int32_t>(now - lastActivityMs_) < static_cast<int32_t>(windowTimeoutMs());
+        argon::elapsedMs(now, lastActivityMs_) < static_cast<uint64_t>(windowTimeoutMs());
     const bool sampleFresh =
-        hasSample_ && static_cast<int32_t>(now - lastValidSampleMs_) <
-                          static_cast<int32_t>(config_.staleTimeoutMs);
+        hasSample_ &&
+        argon::elapsedMs(now, lastValidSampleMs_) < static_cast<uint64_t>(config_.staleTimeoutMs);
 
     // Аварийная отсечка по предельной температуре пола действует безусловно.
     if (!master_ || !windowActive || !sampleFresh || floorTempC_ >= config_.hardMaxTempC) {

@@ -1,9 +1,10 @@
 #include "core/LightController.h"
 
 #include "core/Cie1931.h"
+#include "core/TimeUtils.h"
 
 LightController::LightController(IPwmOutput& pwm, ILightObserver& observer,
-                                 LightConfig config, uint32_t now)
+                                 LightConfig config, uint64_t now)
     : pwm_(pwm),
       observer_(observer),
       config_(config),
@@ -12,7 +13,7 @@ LightController::LightController(IPwmOutput& pwm, ILightObserver& observer,
       lastStepMs_(now),
       lastActivityMs_(now) {}
 
-void LightController::setPower(bool on, uint32_t now) {
+void LightController::setPower(bool on, uint64_t now) {
     lastActivityMs_ = now;
 
     if (on != on_) {
@@ -28,7 +29,7 @@ void LightController::setPower(bool on, uint32_t now) {
     }
 }
 
-void LightController::setBrightness(uint8_t percent, uint32_t now) {
+void LightController::setBrightness(uint8_t percent, uint64_t now) {
     if (percent < 1) {
         percent = 1;
     } else if (percent > 100) {
@@ -43,7 +44,7 @@ void LightController::setBrightness(uint8_t percent, uint32_t now) {
     }
 }
 
-void LightController::setMotionMode(bool on, uint32_t now) {
+void LightController::setMotionMode(bool on, uint64_t now) {
     lastActivityMs_ = now;
     if (motionMode_ != on) {
         motionMode_ = on;
@@ -51,16 +52,16 @@ void LightController::setMotionMode(bool on, uint32_t now) {
     }
 }
 
-void LightController::onMotion(uint32_t now) {
+void LightController::onMotion(uint64_t now) {
     lastActivityMs_ = now;
     if (motionMode_ && !on_) {
         setPower(true, now);
     }
 }
 
-void LightController::update(uint32_t now) {
-    const int32_t idle = static_cast<int32_t>(now - lastActivityMs_);
-    if (on_ && idle >= static_cast<int32_t>(timeoutMs())) {
+void LightController::update(uint64_t now) {
+    const uint64_t idle = argon::elapsedMs(now, lastActivityMs_);
+    if (on_ && idle >= static_cast<uint64_t>(timeoutMs())) {
         applyAutoOff(now);
     }
 
@@ -68,13 +69,13 @@ void LightController::update(uint32_t now) {
         return;
     }
 
-    const int32_t elapsed = static_cast<int32_t>(now - fadeStartMs_);
-    if (elapsed <= 0) {
-        // Команда пришла из callback с более поздним millis(), чем now в loop().
+    if (now <= fadeStartMs_) {
+        // Команда пришла из callback с более поздним временем, чем now в loop().
         // Нельзя трактовать это как «фейд завершён».
         return;
     }
 
+    const uint64_t elapsed = now - fadeStartMs_;
     const float progress = config_.fadeMs == 0
                                ? 1.0f
                                : static_cast<float>(elapsed) / static_cast<float>(config_.fadeMs);
@@ -89,18 +90,17 @@ void LightController::update(uint32_t now) {
 
     current_ = start_ + (target_ - start_) * progress;
 
-    if (static_cast<int32_t>(now - lastStepMs_) >= static_cast<int32_t>(config_.stepMs)) {
+    if (argon::elapsedMs(now, lastStepMs_) >= static_cast<uint64_t>(config_.stepMs)) {
         pwm_.writeDuty(dutyFor(current_));
         lastStepMs_ = now;
     }
 }
 
-uint32_t LightController::secondsSinceActivity(uint32_t now) const {
-    const int32_t elapsed = static_cast<int32_t>(now - lastActivityMs_);
-    return elapsed > 0 ? static_cast<uint32_t>(elapsed) / 1000u : 0;
+uint64_t LightController::secondsSinceActivity(uint64_t now) const {
+    return argon::elapsedMs(now, lastActivityMs_) / 1000ULL;
 }
 
-void LightController::startFade(float target, uint32_t now) {
+void LightController::startFade(float target, uint64_t now) {
     if (fading_ && target_ == target) {
         return;
     }
@@ -112,7 +112,7 @@ void LightController::startFade(float target, uint32_t now) {
     fading_ = current_ != target_;
 }
 
-void LightController::applyAutoOff(uint32_t now) {
+void LightController::applyAutoOff(uint64_t now) {
     on_ = false;
     observer_.onLightStateChanged(false);
     // Как в легаси: авто-выключение сбрасывает пользовательскую яркость,
@@ -122,6 +122,12 @@ void LightController::applyAutoOff(uint32_t now) {
 }
 
 uint16_t LightController::dutyFor(float percent) const {
+    if (percent <= 0.0f) {
+        return 0;
+    }
+    if (percent >= 100.0f) {
+        return config_.pwmMax;
+    }
     const uint16_t base = cie1931(static_cast<uint8_t>(percent));
     if (config_.pwmMax == 1023) {
         return base;

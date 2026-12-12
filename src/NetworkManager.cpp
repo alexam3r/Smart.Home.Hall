@@ -6,6 +6,7 @@
 
 #include "Config.h"
 #include "MqttTopics.h"
+#include "core/TimeUtils.h"
 
 NetworkManager* NetworkManager::instance_ = nullptr;
 
@@ -21,7 +22,7 @@ NetworkManager::NetworkManager(IMqttCommandSink& sink, INetworkEvents& events, c
       clientId_(clientId),
       client_(wifiClient_) {}
 
-void NetworkManager::begin() {
+void NetworkManager::begin(uint64_t now) {
     instance_ = this;
 
     // Не переписываем Flash на каждом старте и разрешаем SDK авто-переподключение.
@@ -29,7 +30,7 @@ void NetworkManager::begin() {
     WiFi.mode(WIFI_STA);
     WiFi.setAutoReconnect(true);
     WiFi.begin(ssid_, wifiPassword_);
-    lastWifiAttemptMs_ = millis();
+    lastWifiAttemptMs_ = now;
 
     client_.setCallback(callbackTrampoline);
     if (!client_.setBufferSize(cfg::TELEMETRY_BUFFER_SIZE)) {
@@ -42,7 +43,7 @@ void NetworkManager::begin() {
     Serial.println(F("[NET] WiFi connecting..."));
 }
 
-void NetworkManager::update(uint32_t now) {
+void NetworkManager::update(uint64_t now) {
     client_.loop();
 
     const bool wifiUp = WiFi.status() == WL_CONNECTED;
@@ -63,11 +64,11 @@ void NetworkManager::update(uint32_t now) {
             lost_ = true;
             lostAtMs_ = now;
         }
-        if (static_cast<uint32_t>(now - lostAtMs_) >= cfg::MQTT_LOST_REBOOT_MS) {
+        if (argon::elapsedMs(now, lostAtMs_) >= cfg::MQTT_LOST_REBOOT_MS) {
             triggerWatchdogReboot("WiFi");
         }
         // Не дёргаем WiFi.reconnect() слишком часто, чтобы не рвать WPA2/DHCP.
-        if (static_cast<uint32_t>(now - lastWifiAttemptMs_) >= cfg::WIFI_RECONNECT_MS) {
+        if (argon::elapsedMs(now, lastWifiAttemptMs_) >= cfg::WIFI_RECONNECT_MS) {
             lastWifiAttemptMs_ = now;
             Serial.println(F("[NET] WiFi reconnect attempt"));
             WiFi.reconnect();
@@ -80,11 +81,10 @@ void NetworkManager::update(uint32_t now) {
             lost_ = true;
             lostAtMs_ = now;
         }
-        if (static_cast<uint32_t>(now - lostAtMs_) >= cfg::MQTT_LOST_REBOOT_MS) {
+        if (argon::elapsedMs(now, lostAtMs_) >= cfg::MQTT_LOST_REBOOT_MS) {
             triggerWatchdogReboot("MQTT");
         }
-        if (!attempted_ ||
-            static_cast<uint32_t>(now - lastAttemptMs_) >= cfg::MQTT_RETRY_MS) {
+        if (!attempted_ || argon::elapsedMs(now, lastAttemptMs_) >= cfg::MQTT_RETRY_MS) {
             const IPAddress gw = WiFi.gatewayIP();
             if (gw == IPAddress(0, 0, 0, 0)) {
                 return;
