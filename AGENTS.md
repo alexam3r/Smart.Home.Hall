@@ -61,7 +61,7 @@ graphify update .        # обновить архитектурный граф 
 Если владелец спрашивает, как прошить плату по Wi-Fi (OTA), давай готовые команды из `docs/ota-guide.md`:
 
 1. **Требование:** в локальном `include/Secrets.h` должен быть задан `#define OTA_PASS "..."`, и эта прошивка должна быть один раз залита по USB (`pio run -t upload -t monitor`). Если `OTA_PASS` не задан, OTA отключён ради безопасности.
-2. **Имя хоста:** `hall-esp8266` (`hall-esp8266.local`) или IP-адрес платы из лога `[NET] WiFi connected IP=...` / таблицы DHCP роутера.
+2. **Имя хоста:** в DHCP-аренде роутера (Active Host Name) — `Smart.Hall`; для mDNS/OTA — `hall-esp8266` (`hall-esp8266.local`) или IP-адрес платы из лога `[NET] WiFi connected IP=...` / таблицы DHCP роутера.
 3. **Команда заливки по Wi-Fi:**
    ```bash
    export PATH="$HOME/.platformio/penv/bin:$PATH"

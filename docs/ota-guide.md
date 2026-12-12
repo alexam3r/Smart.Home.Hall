@@ -62,7 +62,7 @@ pio run -e d1_mini -t upload \
 
 ### Как узнать IP-адрес платы, если забыли
 
-- В веб-интерфейсе роутера (имя хоста `hall-esp8266`).
+- В веб-интерфейсе роутера (например, MikroTik → **IP → DHCP Server → Leases**, графа **Active Host Name**: `Smart.Hall`).
 - В Linux/macOS: `avahi-browse -r _arduino._tcp` или `ping hall-esp8266.local`.
 - По логу MQTT/Serial при перезагрузке.
 

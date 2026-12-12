@@ -28,6 +28,8 @@ void NetworkManager::begin(uint64_t now) {
     // Не переписываем Flash на каждом старте и разрешаем SDK авто-переподключение.
     WiFi.persistent(false);
     WiFi.mode(WIFI_STA);
+    // Задаём DHCP Option 12 (Active Host Name на роутере) строго до WiFi.begin().
+    (void)WiFi.hostname(cfg::WIFI_HOSTNAME);
     WiFi.setAutoReconnect(true);
     WiFi.begin(ssid_, wifiPassword_);
     lastWifiAttemptMs_ = now;
@@ -50,10 +52,11 @@ void NetworkManager::update(uint64_t now) {
 
     if (wifiUp && !wifiWasUp_) {
         wifiWasUp_ = true;
-        Serial.printf("[NET] WiFi connected IP=%s GW=%s RSSI=%d\n",
+        Serial.printf("[NET] WiFi connected IP=%s GW=%s RSSI=%d host=%s\n",
                       WiFi.localIP().toString().c_str(),
                       WiFi.gatewayIP().toString().c_str(),
-                      WiFi.RSSI());
+                      WiFi.RSSI(),
+                      WiFi.hostname().c_str());
     } else if (!wifiUp && wifiWasUp_) {
         wifiWasUp_ = false;
         Serial.println(F("[NET] WiFi connection lost"));

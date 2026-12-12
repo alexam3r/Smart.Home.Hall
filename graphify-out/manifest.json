@@ -1,8 +1,8 @@
 {
   ".vscode/extensions.json": {
-    "mtime": 1792521539.7236886,
-    "seen": 1792521799.1534219,
-    "ast_hash": "90f13aaa6d970e2869f11ed92ffbc61a",
+    "mtime": 1797114883.444131,
+    "seen": 1797117080.8142753,
+    "ast_hash": "271e65ec0f2fcc8a13ad8bda72704cff",
     "semantic_hash": ""
   },
   "docs/main.cpp": {
@@ -12,9 +12,9 @@
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1797113985.9367666,
-    "seen": 1797114033.3038278,
-    "ast_hash": "cb35b57a1c87be2190d28276cd614807",
+    "mtime": 1797117031.3281205,
+    "seen": 1797117080.814445,
+    "ast_hash": "4db42708c7836dda3c337f83a06c3362",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
@@ -30,9 +30,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797113985.9784553,
-    "seen": 1797114033.3038306,
-    "ast_hash": "56ed577538fa2fbb9aa4203b625ba7ca",
+    "mtime": 1797117031.3601213,
+    "seen": 1797117080.814454,
+    "ast_hash": "8b20ba00dc95635627c154fe98e7093c",
     "semantic_hash": ""
   },
   "docs/freeze-analysis.md": {
@@ -48,9 +48,9 @@
     "semantic_hash": ""
   },
   "include/Config.h": {
-    "mtime": 1797113237.4230487,
-    "seen": 1797113392.540628,
-    "ast_hash": "a73969869a7bb36cf3eb7d26cdb862be",
+    "mtime": 1797117031.218118,
+    "seen": 1797117080.8142982,
+    "ast_hash": "8e408001655fe7e961a61ded12234a2e",
     "semantic_hash": ""
   },
   "include/MqttTopics.h": {
@@ -66,9 +66,9 @@
     "semantic_hash": ""
   },
   "test/test_smoke/test_smoke.cpp": {
-    "mtime": 1797113237.4410493,
-    "seen": 1797113392.5406592,
-    "ast_hash": "f8a3777029e828048038d4b55ff4e1d3",
+    "mtime": 1797117031.2781193,
+    "seen": 1797117080.814437,
+    "ast_hash": "e33460563a80354ad33670403295a8ac",
     "semantic_hash": ""
   },
   "include/core/SensorManager.h": {
@@ -204,9 +204,9 @@
     "semantic_hash": ""
   },
   "src/NetworkManager.cpp": {
-    "mtime": 1797113890.8935306,
-    "seen": 1797114033.3037992,
-    "ast_hash": "161139d7526056c17c50ae8d47c94f40",
+    "mtime": 1797117031.2381184,
+    "seen": 1797117080.8143747,
+    "ast_hash": "fab53b0b3b54c9aab95ceb8cf4dcd2e7",
     "semantic_hash": ""
   },
   "src/core/TelemetryFormatter.cpp": {
@@ -378,9 +378,9 @@
     "semantic_hash": ""
   },
   "docs/ota-guide.md": {
-    "mtime": 1797113890.9755325,
-    "seen": 1797114033.303834,
-    "ast_hash": "c611a5e0c64e6ba91027f5a96f5f9311",
+    "mtime": 1797117031.30312,
+    "seen": 1797117080.8144631,
+    "ast_hash": "5ebde695f89fd77716b0847b8af2e27c",
     "semantic_hash": ""
   }
 }

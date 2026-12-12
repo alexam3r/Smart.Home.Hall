@@ -56,6 +56,7 @@ constexpr uint32_t MQTT_RETRY_MS = 5000;
 constexpr uint32_t WIFI_RECONNECT_MS = 25000;
 constexpr uint32_t MQTT_LOST_REBOOT_MS = 300000;
 inline constexpr char MQTT_CLIENT_ID[] = "ESP8266_Smart_Hall";
+inline constexpr char WIFI_HOSTNAME[] = "Smart.Hall";
 inline constexpr char FW_VERSION[] = "neon-1.0.0";
 inline constexpr char OTA_HOSTNAME[] = "hall-esp8266";
 constexpr uint16_t TELEMETRY_BUFFER_SIZE = 512;

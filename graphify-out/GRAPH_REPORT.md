@@ -1,7 +1,7 @@
 # Graph Report - Smart.Home.Hall  (2026-12-13)
 
 ## Corpus Check
-- 64 files · ~28,200 words
+- 64 files · ~28,251 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 3 file(s) not represented in the graph (top: (none) 1, .gbr 1, .ini 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `f72a2451`
+- Built from commit: `1398be72`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -81,9 +81,9 @@
 ## God Nodes (most connected - your core abstractions)
 1. `FloorThermostat` - 75 edges
 2. `LightController` - 60 edges
-3. `NetworkManager` - 47 edges
-4. `StatePublisher` - 47 edges
-5. `SensorManager` - 47 edges
+3. `StatePublisher` - 47 edges
+4. `SensorManager` - 47 edges
+5. `NetworkManager` - 47 edges
 6. `ArduinoSensors` - 31 edges
 7. `climate` - 24 edges
 8. `FloorConfig` - 21 edges
@@ -91,16 +91,16 @@
 10. `SensorSnapshot` - 18 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `6. Целевое решение (эскиз, не финальный план)` --references--> `FloorThermostat`  [INFERRED]
-  docs/freeze-analysis.md → include/core/FloorThermostat.h
 - `3. Функциональные требования и инварианты` --references--> `StatePublisher`  [INFERRED]
   PRD.md → include/core/StatePublisher.h
-- `4. Принятые решения (Argon + Neon)` --references--> `ArduinoPwm`  [INFERRED]
-  PRD.md → include/hal/ArduinoPwm.h
 - `Task 2.1: `SensorManager` — чистый автомат` --references--> `SensorManager`  [INFERRED]
   docs/superpowers/plans/2026-10-20-argon-refactoring.md → include/core/SensorManager.h
 - `Task 2.3: Неблокирующий драйвер AM2320 (`core/Am2320Protocol` + `hal/Am2320Driver`) и кэш `DeviceAddress` DS18B20` --references--> `ArduinoSensors`  [INFERRED]
   docs/superpowers/plans/2026-12-13-neon-refactoring.md → include/hal/ArduinoSensors.h
+- `6. Целевое решение (эскиз, не финальный план)` --references--> `FloorThermostat`  [INFERRED]
+  docs/freeze-analysis.md → include/core/FloorThermostat.h
+- `4. Принятые решения (Argon + Neon)` --references--> `ArduinoPwm`  [INFERRED]
+  PRD.md → include/hal/ArduinoPwm.h
 
 ## Import Cycles
 - None detected.
@@ -332,7 +332,7 @@ Cohesion: 0.50
 Nodes (4): Task 4.2: RTC User Memory (`core/RtcState` + `hal/EspRtcStorage`), Task 4.3: LWT (`availability`), диагностика (`core/DiagFormatter` → `home/hall/diag`), `hal/OtaManager`, интеграция в `main.cpp` и `docs/hall.yaml`, Task 4.4: GitHub Actions CI, чистка и объединение документации, подробный гайд по OTA, обновление `graphify`, Этап 4. Новации (TPI, детектор аномалий, RTC, LWT, диагностика, OTA), CI и полная актуализация документации
 
 ## Knowledge Gaps
-- **196 isolated node(s):** `router_`, `ssid_`, `wifiPassword_`, `mqttUser_`, `mqttPassword_` (+191 more)
+- **196 isolated node(s):** `airHum`, `airStarts`, `airStatus`, `airTemp`, `floorReady` (+191 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 437 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **8 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -343,7 +343,7 @@ _Questions this graph is uniquely positioned to answer:_
   _High betweenness centrality (0.190) - this node is a cross-community bridge._
 - **Are the 32 inferred relationships involving `FloorThermostat` (e.g. with `3. Структура проекта` and `6. Целевое решение (эскиз, не финальный план)`) actually correct?**
   _`FloorThermostat` has 32 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `router_`, `ssid_`, `wifiPassword_` to the rest of the system?**
+- **What connects `airHum`, `airStarts`, `airStatus` to the rest of the system?**
   _196 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `main.cpp` be split into smaller, more focused modules?**
   _Cohesion score 0.07954545454545454 - nodes in this community are weakly interconnected._

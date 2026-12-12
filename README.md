@@ -81,7 +81,7 @@ flowchart TD
 
 ## MQTT API
 
-Префикс — `home/hall`, client ID — `ESP8266_Smart_Hall`, брокер — `WiFi.gatewayIP():1883`.
+Префикс — `home/hall`, client ID — `ESP8266_Smart_Hall`, DHCP-имя хоста — `Smart.Hall`, брокер — `WiFi.gatewayIP():1883`.
 
 ### Команды (контроллер подписан, без retain)
 
