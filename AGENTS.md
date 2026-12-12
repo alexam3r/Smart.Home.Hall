@@ -58,17 +58,14 @@ graphify update .        # обновить архитектурный граф 
 
 ## 5. Прошивка по воздуху (OTA) — контекст для ответов владельцу
 
-Если владелец спрашивает, как прошить плату по Wi-Fi (OTA), давай готовые команды из `docs/ota-guide.md`:
+Если владелец спрашивает, как прошить плату по Wi-Fi (OTA), давай готовые шаги из `docs/ota-guide.md`:
 
-1. **Требование:** в локальном `include/Secrets.h` должен быть задан `#define OTA_PASS "..."`, и эта прошивка должна быть один раз залита по USB (`pio run -t upload -t monitor`). Если `OTA_PASS` не задан, OTA отключён ради безопасности.
-2. **Имя хоста:** в DHCP-аренде роутера (Active Host Name) — `Smart.Hall`; для mDNS/OTA — `hall-esp8266` (`hall-esp8266.local`) или IP-адрес платы из лога `[NET] WiFi connected IP=...` / таблицы DHCP роутера.
-3. **Команда заливки по Wi-Fi:**
-   ```bash
-   export PATH="$HOME/.platformio/penv/bin:$PATH"
-   pio run -e d1_mini -t upload --upload-port 192.168.X.Y --upload-flags="--auth=ПАРОЛЬ_OTA"
-   ```
-   (или `--upload-port hall-esp8266.local`).
-4. **При блокировке файрволом Linux:** добавить `--host_port=3232` во флаги и разрешить входящий TCP 3232 в локальной сети.
+1. **Окружение владельца:** VS Code + PlatformIO IDE, рабочая директория `/home/coe/Projects/Smart.Home.Hall`, IP платы `10.10.11.3` (MikroTik RB5009, DHCP Active Host Name: `Smart.Hall`), mDNS-имя OTA: `hall-esp8266`. Бинарник PlatformIO: `~/.platformio/penv/bin/pio` (в системном `PATH` не прописан).
+2. **Первичная настройка (1 раз по USB):** добавить `#define OTA_PASS "..."` в локальный `include/Secrets.h` и залить прошивку по USB (`d1_mini → Upload and Monitor` в VS Code). Без `OTA_PASS` OTA безопасно отключён.
+3. **Повседневная прошивка по Wi-Fi (в VS Code):** в `platformio.ini` есть готовое окружение `d1_mini_ota` (`upload_port = 10.10.11.3`, скрипт `tools/ota_auth.py` сам подставляет `OTA_PASS` из `include/Secrets.h`):
+   - В интерфейсе VS Code: **PlatformIO → PROJECT TASKS → `d1_mini_ota` → `Upload`**.
+   - Или в терминале: `~/.platformio/penv/bin/pio run -e d1_mini_ota -t upload`.
+4. **При блокировке файрволом Linux:** добавить `upload_flags = --host_port=3232` в `[env:d1_mini_ota]` и разрешить входящий TCP `3232` с `10.10.11.3`.
 5. **Безопасность:** `OtaManager` в `onStart` принудительно выключает SSR пола (`D8 = LOW`) и LED-ленту (`D7 = 0`).
 
 ## 6. Железо и пины (не менять)

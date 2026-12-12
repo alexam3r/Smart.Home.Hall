@@ -146,11 +146,10 @@ pio device monitor       # Serial 115200
 
 ### Прошивка по воздуху (OTA)
 
-Подробная пошаговая инструкция, настройка `OTA_PASS` и разбор проблем с файрволом — в [`docs/ota-guide.md`](docs/ota-guide.md). Короткая команда (после первичной заливки с `OTA_PASS` по USB):
+Подробная пошаговая инструкция для VS Code и CLI — в [`docs/ota-guide.md`](docs/ota-guide.md). После первичной заливки с `OTA_PASS` по USB:
 
-```bash
-pio run -e d1_mini -t upload --upload-port 192.168.X.Y --upload-flags="--auth=ВАШ_OTA_PASS"
-```
+- **В VS Code:** панель PlatformIO → **`d1_mini_ota`** → **`Upload`** (IP `10.10.11.3` и `OTA_PASS` из `include/Secrets.h` подставляются автоматически через `tools/ota_auth.py`).
+- **В терминале:** `~/.platformio/penv/bin/pio run -e d1_mini_ota -t upload`.
 
 ### Секреты
 

@@ -1,14 +1,19 @@
 # Прошивка по воздуху (OTA) — пошаговая шпаргалка
 
-Контроллер «Умный коридор» (Wemos D1 Mini, ESP8266) начиная с итерации **Neon** поддерживает обновление прошивки по Wi-Fi через `ArduinoOTA`. Разбирать корпус и подключать USB-кабель каждый раз не нужно.
+Контроллер «Умный коридор» (Wemos D1 Mini, ESP8266) начиная с итерации **Neon** поддерживает обновление прошивки по Wi-Fi через `ArduinoOTA`.
+
+- **Рабочая директория проекта:** `/home/coe/Projects/Smart.Home.Hall`
+- **IP-адрес контроллера (MikroTik RB5009):** `10.10.11.3` (DHCP Active Host Name: `Smart.Hall`)
+- **Имя mDNS для OTA:** `hall-esp8266` (`hall-esp8266.local`)
+- **Путь к PlatformIO CLI:** `~/.platformio/penv/bin/pio` (`which pio` в обычном терминале пустой, потому что PlatformIO ставится в свою виртуальную среду `~/.platformio/penv/bin/`)
 
 ---
 
 ## 1. Первичная настройка (делается один раз по USB)
 
-Чтобы на плате заработал OTA, нужно один раз прошить её по кабелю с заданным паролем OTA:
+Чтобы на плате заработал OTA, нужно **один раз** прошить её по кабелю с заданным паролем OTA:
 
-1. Откройте локальный файл `include/Secrets.h` (он в `.gitignore`, в git не попадает) и добавьте строку с паролем OTA (шаблон есть в `include/Secrets.h.example`):
+1. Откройте локальный файл `include/Secrets.h` (он в `.gitignore`, в git не попадает) и добавьте строку с паролем OTA (шаблон в `include/Secrets.h.example`):
 
    ```cpp
    #define WIFI_SSID "ваш-wifi"
@@ -18,53 +23,60 @@
    #define OTA_PASS  "придумайте-надёжный-пароль-ota"
    ```
 
-   > Если `OTA_PASS` не указан или пустой, прошивка соберётся и будет работать штатно, но OTA для безопасности **не включится** (в Serial выведется `[OTA] disabled: OTA_PASS not set in Secrets.h`).
+   > Если `OTA_PASS` не указан или пустой, прошивка соберётся и будет работать штатно, но OTA ради безопасности **не включится** (в Serial выведется `[OTA] disabled: OTA_PASS not set in Secrets.h`).
 
-2. Подключите Wemos D1 Mini по USB и прошейте один раз:
-
-   ```bash
-   export PATH="$HOME/.platformio/penv/bin:$PATH"
-   pio run -t upload -t monitor
-   ```
-
+2. Подключите Wemos D1 Mini по USB и в VS Code выполните обычную прошивку:
+   - В левой панели нажмите иконку **PlatformIO** (голова муравья) → **PROJECT TASKS** → **`d1_mini`** → **`General`** → **`Upload and Monitor`** (или кнопка `→` в нижней синей полосе VS Code).
 3. Убедитесь, что в мониторе порта появились строки:
 
    ```text
-   [NET] WiFi connected IP=192.168.X.Y GW=192.168.X.1 RSSI=-58
+   [NET] WiFi connected IP=10.10.11.3 GW=10.10.11.1 RSSI=-58 host=Smart.Hall
    [OTA] ready host=hall-esp8266
    ```
 
-   Запомните IP-адрес платы `192.168.X.Y` (удобно закрепить его статически в DHCP роутера по MAC-адресу ESP8266).
+   После этого USB-кабель можно отключить — все дальнейшие прошивки идут по Wi-Fi.
 
 ---
 
-## 2. Как прошивать по Wi-Fi (повседневная команда)
+## 2. Как прошивать по Wi-Fi в VS Code (повседневный способ)
 
-Компьютер должен находиться в той же локальной сети Wi-Fi/LAN, что и контроллер.
+Компьютер должен находиться в той же сети, с доступом к `10.10.11.3`.
 
-### Вариант А — по IP-адресу (самый надёжный способ)
+### Способ 1 — одной кнопкой в интерфейсе VS Code (рекомендуемый)
+
+В `platformio.ini` уже настроено окружение **`d1_mini_ota`** (`upload_port = 10.10.11.3`), а скрипт `tools/ota_auth.py` сам подставляет `OTA_PASS` из вашего `include/Secrets.h`:
+
+1. Откройте проект `/home/coe/Projects/Smart.Home.Hall` в VS Code.
+2. Нажмите иконку **PlatformIO** (муравей) на левой панели.
+3. В разделе **PROJECT TASKS** раскройте **`d1_mini_ota`** → **`General`** → нажмите **`Upload`**.
+
+> Также можно переключить активное окружение в нижней синей полосе VS Code (`env:d1_mini` → `env:d1_mini_ota`) и нажимать привычную стрелку `→` (Upload). Чтобы снова шить по USB — верните `env:d1_mini`.
+
+### Способ 2 — из терминала VS Code (одна команда)
+
+Поскольку `pio` не в системном `PATH`, используйте полный путь к бинарнику:
 
 ```bash
-export PATH="$HOME/.platformio/penv/bin:$PATH"
-pio run -e d1_mini -t upload \
-  --upload-port 192.168.X.Y \
-  --upload-flags="--auth=ваш-пароль-ota"
+cd /home/coe/Projects/Smart.Home.Hall
+~/.platformio/penv/bin/pio run -e d1_mini_ota -t upload
 ```
 
-### Вариант Б — по mDNS-имени (если в сети работает mDNS/Avahi)
+> Или откройте встроенный терминал PlatformIO (**PlatformIO → Miscellaneous → PlatformIO Core CLI**), где команда `pio` уже доступна напрямую: `pio run -e d1_mini_ota -t upload`.
+
+### Способ 3 — вручную с другим IP или паролем
+
+Если IP-адрес платы изменился (и вы не меняли `upload_port` в `platformio.ini`):
 
 ```bash
-export PATH="$HOME/.platformio/penv/bin:$PATH"
-pio run -e d1_mini -t upload \
-  --upload-port hall-esp8266.local \
-  --upload-flags="--auth=ваш-пароль-ota"
+~/.platformio/penv/bin/pio run -e d1_mini -t upload \
+  --upload-port 10.10.11.3 \
+  --upload-flags="--auth=ВАШ_OTA_PASS"
 ```
 
-### Как узнать IP-адрес платы, если забыли
+### Как узнать IP-адрес платы, если он изменился
 
-- В веб-интерфейсе роутера (например, MikroTik → **IP → DHCP Server → Leases**, графа **Active Host Name**: `Smart.Hall`).
-- В Linux/macOS: `avahi-browse -r _arduino._tcp` или `ping hall-esp8266.local`.
-- По логу MQTT/Serial при перезагрузке.
+- На MikroTik RB5009: **IP → DHCP Server → Leases**, графа **Active Host Name**: `Smart.Hall`.
+- В Linux: `avahi-browse -r _arduino._tcp` или `ping hall-esp8266.local`.
 
 ---
 
@@ -80,7 +92,7 @@ pio run -e d1_mini -t upload \
 
 | Проблема | Причина и решение |
 |---|---|
-| `No response from device` / зависание на `Sending invitation` | Брандмауэр на ПК (UFW/firewalld) блокирует обратное TCP-подключение от ESP8266 к `espota.py`. Откройте порт или укажите фиксированный локальный порт: `--upload-flags="--auth=ПАРОЛЬ --host_port=3232"` и разрешите входящий TCP 3232 в локальной сети. |
-| `Authentication Failed` | Неверный `OTA_PASS`. Сверьте с `include/Secrets.h`, с которым собиралась прошивка на плате. |
-| `hall-esp8266.local` не находится | Используйте прямой IP-адрес платы (`--upload-port 192.168.X.Y`). |
-| Пропало питание посреди прошивки / плата не выходит на связь | Прошейте по USB обычной командой `pio run -t upload` — загрузчик ESP8266 аппаратный, «окирпичить» плату по OTA невозможно. |
+| `which pio` ничего не выводит / `pio: command not found` | PlatformIO не добавлен в системный `PATH`. Используйте `~/.platformio/penv/bin/pio` или кнопку **`d1_mini_ota → Upload`** в панели PlatformIO в VS Code. |
+| `No response from device` / зависание на `Sending invitation` | Файрвол Linux (UFW/firewalld) блокирует обратное TCP-подключение от `10.10.11.3` к скрипту `espota.py`. Добавьте в `platformio.ini` в секцию `[env:d1_mini_ota]` строку `upload_flags = --host_port=3232` и разрешите входящий TCP порт `3232` с `10.10.11.3` (например, `sudo ufw allow from 10.10.11.3 to any port 3232 proto tcp`). |
+| `Authentication Failed` | Неверный `OTA_PASS`. Сверьте `OTA_PASS` в `include/Secrets.h` с тем, с которым прошивка заливалась на плату. |
+| Пропало питание посреди прошивки / плата не отвечает | Прошейте по USB через **`d1_mini → Upload`** — загрузчик ESP8266 аппаратный, «окирпичить» плату по OTA невозможно. |

@@ -1,7 +1,7 @@
 {
   ".vscode/extensions.json": {
-    "mtime": 1797114883.444131,
-    "seen": 1797117080.8142753,
+    "mtime": 1797117469.2119439,
+    "seen": 1797117513.1111317,
     "ast_hash": "271e65ec0f2fcc8a13ad8bda72704cff",
     "semantic_hash": ""
   },
@@ -12,9 +12,9 @@
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1797117031.3281205,
-    "seen": 1797117080.814445,
-    "ast_hash": "4db42708c7836dda3c337f83a06c3362",
+    "mtime": 1797117467.187154,
+    "seen": 1797117513.111259,
+    "ast_hash": "36785c14f0233d7f654aa1f36140c302",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
@@ -30,9 +30,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797117031.3601213,
-    "seen": 1797117080.814454,
-    "ast_hash": "8b20ba00dc95635627c154fe98e7093c",
+    "mtime": 1797117467.2361553,
+    "seen": 1797117513.111266,
+    "ast_hash": "948d52dcefcf490d06299bebe0b9d73e",
     "semantic_hash": ""
   },
   "docs/freeze-analysis.md": {
@@ -378,9 +378,15 @@
     "semantic_hash": ""
   },
   "docs/ota-guide.md": {
-    "mtime": 1797117031.30312,
-    "seen": 1797117080.8144631,
-    "ast_hash": "5ebde695f89fd77716b0847b8af2e27c",
+    "mtime": 1797117467.1451533,
+    "seen": 1797117513.1112723,
+    "ast_hash": "cb699a6862dc89e9c56f213078df0812",
+    "semantic_hash": ""
+  },
+  "tools/ota_auth.py": {
+    "mtime": 1797117467.0881522,
+    "seen": 1797117513.1112554,
+    "ast_hash": "75a59824347fce9cac92403353b0aba1",
     "semantic_hash": ""
   }
 }
