@@ -36,6 +36,7 @@ constexpr SensorConfig kSensorConfig{
 
 constexpr LightConfig kLightConfig{
     cfg::LIGHT_FADE_MS,
+    cfg::LIGHT_MIN_FADE_MS,
     cfg::LIGHT_STEP_MS,
     cfg::LIGHT_PIR_TIMEOUT_MS,
     cfg::LIGHT_SAFETY_TIMEOUT_MS,
@@ -59,17 +60,17 @@ StatePublisher statePublisher;
 class SerialLightObserver : public ILightObserver {
 public:
     void onLightStateChanged(bool on) override {
-        Serial.printf("[LIGHT] state -> %s\n", on ? "ON" : "OFF");
+        Serial.printf_P(PSTR("[LIGHT] state -> %s\n"), on ? "ON" : "OFF");
         statePublisher.setLightState(on);
     }
 
     void onBrightnessSettled(uint8_t percent) override {
-        Serial.printf("[LIGHT] brightness settled -> %u%%\n", percent);
+        Serial.printf_P(PSTR("[LIGHT] brightness settled -> %u%%\n"), percent);
         statePublisher.setBrightness(percent);
     }
 
     void onMotionModeChanged(bool on) override {
-        Serial.printf("[LIGHT] motion mode -> %s\n", on ? "ON" : "OFF");
+        Serial.printf_P(PSTR("[LIGHT] motion mode -> %s\n"), on ? "ON" : "OFF");
         statePublisher.setLightMotion(on);
     }
 };
@@ -77,22 +78,22 @@ public:
 class SerialFloorObserver : public IFloorObserver {
 public:
     void onMasterChanged(bool on) override {
-        Serial.printf("[FLOOR] master -> %s\n", on ? "ON" : "OFF");
+        Serial.printf_P(PSTR("[FLOOR] master -> %s\n"), on ? "ON" : "OFF");
         statePublisher.setFloorMaster(on);
     }
 
     void onHeatChanged(bool on) override {
-        Serial.printf("[FLOOR] relay -> %s\n", on ? "ON" : "OFF");
+        Serial.printf_P(PSTR("[FLOOR] relay -> %s\n"), on ? "ON" : "OFF");
         statePublisher.setFloorHeat(on);
     }
 
     void onMotionModeChanged(bool on) override {
-        Serial.printf("[FLOOR] motion mode -> %s\n", on ? "ON" : "OFF");
+        Serial.printf_P(PSTR("[FLOOR] motion mode -> %s\n"), on ? "ON" : "OFF");
         statePublisher.setFloorMotion(on);
     }
 
     void onTargetChanged(float targetC) override {
-        Serial.printf("[FLOOR] target -> %.1fC\n", static_cast<double>(targetC));
+        Serial.printf_P(PSTR("[FLOOR] target -> %.1fC\n"), static_cast<double>(targetC));
         statePublisher.setFloorTarget(targetC);
     }
 };
@@ -213,7 +214,7 @@ void setup() {
     networkEvents.attach(&network);
     network.begin(nowMs());
 
-    Serial.printf("[SYS] %s ready\n", cfg::FW_VERSION);
+    Serial.printf_P(PSTR("[SYS] %s ready\n"), cfg::FW_VERSION);
 }
 
 void loop() {
@@ -264,7 +265,7 @@ void loop() {
 
     if (argon::elapsedMs(now, lastSensorLogMs) >= cfg::SENSOR_LOG_INTERVAL_MS) {
         lastSensorLogMs = now;
-        Serial.printf("[SENS] floor=%.1fC raw=%.1fC valid=%d air=%.1fC/%.1f%% valid=%d pir=%d\n",
+        Serial.printf_P(PSTR("[SENS] floor=%.1fC raw=%.1fC valid=%d air=%.1fC/%.1f%% valid=%d pir=%d\n"),
                       static_cast<double>(snapshot.floorTempC),
                       static_cast<double>(snapshot.floorLastReadC),
                       static_cast<int>(snapshot.floorValid),

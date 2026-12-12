@@ -60,9 +60,9 @@
     "semantic_hash": ""
   },
   "src/main.cpp": {
-    "mtime": 1797113688.0088356,
-    "seen": 1797113709.2992837,
-    "ast_hash": "cf5b4434432d2c4b6bd43061bf34b55b",
+    "mtime": 1797113797.8853426,
+    "seen": 1797113822.0231462,
+    "ast_hash": "cd283e65f8e1d1dc9d4d03529232d61c",
     "semantic_hash": ""
   },
   "test/test_smoke/test_smoke.cpp": {
@@ -102,63 +102,63 @@
     "semantic_hash": ""
   },
   "include/core/Cie1931.h": {
-    "mtime": 1792521237.0304933,
-    "seen": 1792521246.0464091,
-    "ast_hash": "295748c5c22c4a368037792d7fd49109",
+    "mtime": 1797113750.420226,
+    "seen": 1797113822.0231235,
+    "ast_hash": "3cddb2f6f30f06f63305fc66b55a929c",
     "semantic_hash": ""
   },
   "include/core/Cie1931Table.h": {
-    "mtime": 1792521237.030556,
-    "seen": 1792521246.0464113,
-    "ast_hash": "bf2133a6075fc59863f8d8e4fb2849ad",
+    "mtime": 1797113750.4015088,
+    "seen": 1797113822.0231245,
+    "ast_hash": "a15cb2327f22a015ca5af07735a5e389",
     "semantic_hash": ""
   },
   "include/core/LightController.h": {
-    "mtime": 1797113598.1348834,
-    "seen": 1797113709.299223,
-    "ast_hash": "388b5d1877689fa5f046ec4864c4cb81",
+    "mtime": 1797113797.7763402,
+    "seen": 1797113822.0231264,
+    "ast_hash": "46b1e9eec66f77e979d21432715ceaf7",
     "semantic_hash": ""
   },
   "include/hal/ArduinoPwm.h": {
-    "mtime": 1792521237.030556,
-    "seen": 1792521246.0464196,
-    "ast_hash": "dd9a2b28816591c8eb1fe37a47c9b885",
+    "mtime": 1797113750.4742274,
+    "seen": 1797113822.023133,
+    "ast_hash": "a12bb33ac32db46fae15e3e4278e29f3",
     "semantic_hash": ""
   },
   "src/core/Cie1931.cpp": {
-    "mtime": 1792521237.031205,
-    "seen": 1792521246.046426,
-    "ast_hash": "9997a9d835bcc7d05c47f1d9eea541f0",
+    "mtime": 1797113750.4402266,
+    "seen": 1797113822.023137,
+    "ast_hash": "ac69e6bf74d244a2f810c47d4284bfc4",
     "semantic_hash": ""
   },
   "src/core/LightController.cpp": {
-    "mtime": 1797113598.150884,
-    "seen": 1797113709.299262,
-    "ast_hash": "8f4317e6a5b5670a3f53e6a4f75e2872",
+    "mtime": 1797113797.7933404,
+    "seen": 1797113822.0231385,
+    "ast_hash": "fede269ee7ff287093035a41cba6c9b2",
     "semantic_hash": ""
   },
   "src/hal/ArduinoPwm.cpp": {
-    "mtime": 1792521237.0312645,
-    "seen": 1792521246.0464327,
-    "ast_hash": "8c0be6aaefc508ead11036b5297f98f6",
+    "mtime": 1797113750.496228,
+    "seen": 1797113822.0231435,
+    "ast_hash": "083353e6df404092fa3ceeebc8cacf36",
     "semantic_hash": ""
   },
   "test/test_cie/test_cie.cpp": {
-    "mtime": 1792521237.0318174,
-    "seen": 1792521246.0464468,
-    "ast_hash": "207148d60e6daacbc29a988f4071cef9",
+    "mtime": 1797113750.457227,
+    "seen": 1797113822.0231478,
+    "ast_hash": "5ec81805b4ea1ce2f363375e71198675",
     "semantic_hash": ""
   },
   "test/test_light/test_light.cpp": {
-    "mtime": 1797113598.2148852,
-    "seen": 1797113709.2992926,
-    "ast_hash": "e0af83cb2a84b75b1a8ddbeb37630e5f",
+    "mtime": 1797113797.820341,
+    "seen": 1797113822.0231495,
+    "ast_hash": "132d67377b9d80e18435954c70786579",
     "semantic_hash": ""
   },
   "tools/gen_cie_lut.py": {
-    "mtime": 1792521237.0318174,
-    "seen": 1792521246.046459,
-    "ast_hash": "0141e3a34ee32fcba4fd86fe26ead56b",
+    "mtime": 1797113750.3872254,
+    "seen": 1797113822.023154,
+    "ast_hash": "9d95838f3b1522437c743b35b6bd790f",
     "semantic_hash": ""
   },
   "include/core/FloorThermostat.h": {
@@ -210,15 +210,15 @@
     "semantic_hash": ""
   },
   "src/core/TelemetryFormatter.cpp": {
-    "mtime": 1792521237.0312645,
-    "seen": 1792521246.0464315,
-    "ast_hash": "e37861f262e5c43c4b1238f265669fb6",
+    "mtime": 1797113797.8373415,
+    "seen": 1797113822.0231419,
+    "ast_hash": "a92321ba5db87bcb4aca2ed83c885883",
     "semantic_hash": ""
   },
   "test/test_telemetry/test_telemetry.cpp": {
-    "mtime": 1797113606.1970587,
-    "seen": 1797113709.2993028,
-    "ast_hash": "75aa52b25a36387bb86aedfca2cb9aa9",
+    "mtime": 1797113797.8613422,
+    "seen": 1797113822.0231528,
+    "ast_hash": "2970a5b813033ad7f4ab6cea891d65fd",
     "semantic_hash": ""
   },
   "include/core/SensorLimits.h": {

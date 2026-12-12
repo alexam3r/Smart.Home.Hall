@@ -1,5 +1,7 @@
 #include "core/LightController.h"
 
+#include <cmath>
+
 #include "core/Cie1931.h"
 #include "core/TimeUtils.h"
 
@@ -76,9 +78,9 @@ void LightController::update(uint64_t now) {
     }
 
     const uint64_t elapsed = now - fadeStartMs_;
-    const float progress = config_.fadeMs == 0
+    const float progress = activeFadeMs_ == 0
                                ? 1.0f
-                               : static_cast<float>(elapsed) / static_cast<float>(config_.fadeMs);
+                               : static_cast<float>(elapsed) / static_cast<float>(activeFadeMs_);
 
     if (progress >= 1.0f) {
         current_ = target_;
@@ -110,6 +112,17 @@ void LightController::startFade(float target, uint64_t now) {
     fadeStartMs_ = now;
     lastStepMs_ = now;
     fading_ = current_ != target_;
+
+    if (!fading_ || config_.fadeMs == 0) {
+        activeFadeMs_ = 0;
+        return;
+    }
+
+    // Пропорциональная длительность (как постоянная скорость в эталоне) с минимумом minFadeMs.
+    const float delta = std::fabs(target_ - start_);
+    const uint32_t scaled = static_cast<uint32_t>(
+        std::lround(static_cast<float>(config_.fadeMs) * delta / 100.0f));
+    activeFadeMs_ = scaled < config_.minFadeMs ? config_.minFadeMs : scaled;
 }
 
 void LightController::applyAutoOff(uint64_t now) {
@@ -122,13 +135,7 @@ void LightController::applyAutoOff(uint64_t now) {
 }
 
 uint16_t LightController::dutyFor(float percent) const {
-    if (percent <= 0.0f) {
-        return 0;
-    }
-    if (percent >= 100.0f) {
-        return config_.pwmMax;
-    }
-    const uint16_t base = cie1931(static_cast<uint8_t>(percent));
+    const uint16_t base = cie1931Interpolated(percent);
     if (config_.pwmMax == 1023) {
         return base;
     }

@@ -1,5 +1,6 @@
 #include <unity.h>
 
+#include <cmath>
 #include <cstddef>
 
 #include "core/TelemetryFormatter.h"
@@ -66,10 +67,48 @@ void test_64bit_uptime_and_since_move_over_50_days() {
         buffer);
 }
 
+void test_non_finite_values_even_when_valid_are_serialized_as_null() {
+    TelemetryData data{};
+    data.floorValid = true;
+    data.floorTempC = NAN;
+    data.airValid = true;
+    data.airTempC = INFINITY;
+    data.airHumPct = -INFINITY;
+
+    char buffer[512];
+    formatTelemetry(data, buffer, sizeof(buffer));
+
+    TEST_ASSERT_EQUAL_STRING(
+        "{\"light_state\":\"OFF\",\"light_move_state\":\"OFF\",\"floor_state\":\"OFF\","
+        "\"floor_move_state\":\"OFF\",\"floor_heat_state\":\"OFF\",\"floor_temp\":null,"
+        "\"air_temp\":null,\"air_hum\":null,\"pir_raw\":false,\"since_move_s\":0,"
+        "\"uptime\":0,\"heap\":0}",
+        buffer);
+}
+
+void test_negative_air_temp_and_minus_zero() {
+    TelemetryData data{};
+    data.airValid = true;
+    data.airTempC = -3.45f;
+    data.airHumPct = -0.05f;
+
+    char buffer[512];
+    formatTelemetry(data, buffer, sizeof(buffer));
+
+    TEST_ASSERT_EQUAL_STRING(
+        "{\"light_state\":\"OFF\",\"light_move_state\":\"OFF\",\"floor_state\":\"OFF\","
+        "\"floor_move_state\":\"OFF\",\"floor_heat_state\":\"OFF\",\"floor_temp\":null,"
+        "\"air_temp\":-3.4,\"air_hum\":0.0,\"pir_raw\":false,\"since_move_s\":0,"
+        "\"uptime\":0,\"heap\":0}",
+        buffer);
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_full_json_has_fixed_key_order);
     RUN_TEST(test_invalid_sensors_are_null);
     RUN_TEST(test_64bit_uptime_and_since_move_over_50_days);
+    RUN_TEST(test_non_finite_values_even_when_valid_are_serialized_as_null);
+    RUN_TEST(test_negative_air_temp_and_minus_zero);
     return UNITY_END();
 }

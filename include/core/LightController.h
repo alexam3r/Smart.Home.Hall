@@ -18,6 +18,7 @@ public:
 
 struct LightConfig {
     uint32_t fadeMs;
+    uint32_t minFadeMs;
     uint32_t stepMs;
     uint32_t motionTimeoutMs;
     uint32_t safetyTimeoutMs;
@@ -58,6 +59,7 @@ private:
     float current_ = 0.0f;
     float start_ = 0.0f;
     float target_ = 0.0f;
+    uint32_t activeFadeMs_ = 0;
     uint64_t fadeStartMs_ = 0;
     uint64_t lastStepMs_ = 0;
     uint64_t lastActivityMs_ = 0;

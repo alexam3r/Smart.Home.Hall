@@ -1,5 +1,7 @@
 #include <unity.h>
 
+#include <cmath>
+
 #include "core/Cie1931.h"
 
 void test_endpoints() {
@@ -25,10 +27,25 @@ void test_monotonic() {
     }
 }
 
+void test_interpolated_clamping_and_midpoints() {
+    TEST_ASSERT_EQUAL_UINT16(0, cie1931Interpolated(-5.0f));
+    TEST_ASSERT_EQUAL_UINT16(0, cie1931Interpolated(0.0f));
+    TEST_ASSERT_EQUAL_UINT16(0, cie1931Interpolated(NAN));
+    TEST_ASSERT_EQUAL_UINT16(1023, cie1931Interpolated(100.0f));
+    TEST_ASSERT_EQUAL_UINT16(1023, cie1931Interpolated(150.0f));
+
+    // Между 50% (188) и 51% (197): 50.5% -> 192 или 193.
+    const uint16_t mid = cie1931Interpolated(50.5f);
+    TEST_ASSERT_TRUE(mid > cie1931(50));
+    TEST_ASSERT_TRUE(mid < cie1931(51));
+    TEST_ASSERT_EQUAL_UINT16(193, mid);
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_endpoints);
     RUN_TEST(test_known_values);
     RUN_TEST(test_monotonic);
+    RUN_TEST(test_interpolated_clamping_and_midpoints);
     return UNITY_END();
 }

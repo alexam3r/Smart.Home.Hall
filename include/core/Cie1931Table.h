@@ -1,8 +1,16 @@
 #pragma once
+
 #include <cstdint>
 
+#ifdef ARDUINO
+#include <pgmspace.h>
+#define ARGON_PROGMEM PROGMEM
+#else
+#define ARGON_PROGMEM
+#endif
+
 // Сгенерировано tools/gen_cie_lut.py; не редактировать вручную.
-const uint16_t kCieLut[101] ARGON_PROGMEM = {
+inline const uint16_t kCieLut[101] ARGON_PROGMEM = {
     0, 1, 2, 3, 4, 5, 6, 7, 9, 10,
     11, 12, 14, 15, 17, 19, 21, 23, 25, 28,
     30, 33, 35, 38, 41, 45, 48, 52, 55, 59,
