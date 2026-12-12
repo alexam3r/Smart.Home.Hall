@@ -2,8 +2,6 @@
 
 #include <ESP8266WiFi.h>
 
-#include <cstdio>
-#include <cstdlib>
 #include <cstring>
 
 #include "Config.h"
@@ -11,10 +9,11 @@
 
 NetworkManager* NetworkManager::instance_ = nullptr;
 
-NetworkManager::NetworkManager(IMqttCommandSink& sink, const char* ssid,
+NetworkManager::NetworkManager(IMqttCommandSink& sink, INetworkEvents& events, const char* ssid,
                                const char* wifiPassword, const char* mqttUser,
                                const char* mqttPassword, const char* clientId)
-    : sink_(sink),
+    : router_(sink),
+      events_(events),
       ssid_(ssid),
       wifiPassword_(wifiPassword),
       mqttUser_(mqttUser),
@@ -25,13 +24,22 @@ NetworkManager::NetworkManager(IMqttCommandSink& sink, const char* ssid,
 void NetworkManager::begin() {
     instance_ = this;
 
+    // Не переписываем Flash на каждом старте и разрешаем SDK авто-переподключение.
+    WiFi.persistent(false);
     WiFi.mode(WIFI_STA);
+    WiFi.setAutoReconnect(true);
     WiFi.begin(ssid_, wifiPassword_);
+    lastWifiAttemptMs_ = millis();
 
     client_.setCallback(callbackTrampoline);
-    client_.setBufferSize(512);
-    // Ограничиваем блокировку loop() на время TCP-connect.
+    if (!client_.setBufferSize(cfg::TELEMETRY_BUFFER_SIZE)) {
+        Serial.println(F("[NET] MQTT buffer allocation failed"));
+    }
+    // 2 секунды — безопасно ниже порога SW WDT ESP8266 (~3.2 с).
+    client_.setSocketTimeout(cfg::MQTT_SOCKET_TIMEOUT_S);
     wifiClient_.setTimeout(2000);
+
+    Serial.println(F("[NET] WiFi connecting..."));
 }
 
 void NetworkManager::update(uint32_t now) {
@@ -39,16 +47,29 @@ void NetworkManager::update(uint32_t now) {
 
     const bool wifiUp = WiFi.status() == WL_CONNECTED;
 
+    if (wifiUp && !wifiWasUp_) {
+        wifiWasUp_ = true;
+        Serial.printf("[NET] WiFi connected IP=%s GW=%s RSSI=%d\n",
+                      WiFi.localIP().toString().c_str(),
+                      WiFi.gatewayIP().toString().c_str(),
+                      WiFi.RSSI());
+    } else if (!wifiUp && wifiWasUp_) {
+        wifiWasUp_ = false;
+        Serial.println(F("[NET] WiFi connection lost"));
+    }
+
     if (!wifiUp) {
         if (!lost_) {
             lost_ = true;
             lostAtMs_ = now;
         }
         if (static_cast<uint32_t>(now - lostAtMs_) >= cfg::MQTT_LOST_REBOOT_MS) {
-            ESP.restart();
+            triggerWatchdogReboot("WiFi");
         }
-        if (static_cast<uint32_t>(now - lastWifiAttemptMs_) >= cfg::MQTT_RETRY_MS) {
+        // Не дёргаем WiFi.reconnect() слишком часто, чтобы не рвать WPA2/DHCP.
+        if (static_cast<uint32_t>(now - lastWifiAttemptMs_) >= cfg::WIFI_RECONNECT_MS) {
             lastWifiAttemptMs_ = now;
+            Serial.println(F("[NET] WiFi reconnect attempt"));
             WiFi.reconnect();
         }
         return;
@@ -60,21 +81,33 @@ void NetworkManager::update(uint32_t now) {
             lostAtMs_ = now;
         }
         if (static_cast<uint32_t>(now - lostAtMs_) >= cfg::MQTT_LOST_REBOOT_MS) {
-            ESP.restart();
+            triggerWatchdogReboot("MQTT");
         }
         if (!attempted_ ||
             static_cast<uint32_t>(now - lastAttemptMs_) >= cfg::MQTT_RETRY_MS) {
+            const IPAddress gw = WiFi.gatewayIP();
+            if (gw == IPAddress(0, 0, 0, 0)) {
+                return;
+            }
             attempted_ = true;
             lastAttemptMs_ = now;
 
-            client_.setServer(WiFi.gatewayIP(), 1883);
+            client_.setServer(gw, cfg::MQTT_PORT);
+            Serial.printf("[NET] MQTT connect %s:%u... ", gw.toString().c_str(),
+                          static_cast<unsigned>(cfg::MQTT_PORT));
             if (client_.connect(clientId_, mqttUser_, mqttPassword_)) {
+                Serial.println(F("OK"));
                 lost_ = false;
-                subscribeAll();
-                if (!initialPublished_) {
-                    publishInitialStates();
-                    initialPublished_ = true;
+                const bool firstConnect = !everConnected_;
+                everConnected_ = true;
+                if (!firstConnect) {
+                    ++reconnectCount_;
                 }
+                // Сначала публикуем актуальные состояния, и только затем подписываемся.
+                events_.onMqttConnected(firstConnect);
+                subscribeAll();
+            } else {
+                Serial.printf("FAILED (rc=%d)\n", client_.state());
             }
         }
     } else {
@@ -100,49 +133,16 @@ void NetworkManager::callbackTrampoline(char* topic, byte* payload, unsigned int
 }
 
 void NetworkManager::handleMessage(char* topic, byte* payload, unsigned int length) {
-    char message[32] = {0};
-    const unsigned int copyLength =
-        length < sizeof(message) - 1 ? length : sizeof(message) - 1;
-    memcpy(message, payload, copyLength);
+    char preview[32] = {0};
+    const unsigned int copyLen = length < sizeof(preview) - 1 ? length : sizeof(preview) - 1;
+    if (payload != nullptr && copyLen > 0) {
+        std::memcpy(preview, payload, copyLen);
+    }
+    Serial.printf("[MQTT] RX [%s] : %s\n", topic != nullptr ? topic : "", preview);
 
-    const bool on = strcmp(message, "ON") == 0;
-
-    if (strcmp(topic, mqtt::LIGHT_CMD) == 0) {
-        sink_.onLightPower(on);
-    } else if (strcmp(topic, mqtt::LIGHT_BRIGHTNESS_CMD) == 0) {
-        long percent = atol(message);
-        if (percent < 1) {
-            percent = 1;
-        } else if (percent > 100) {
-            percent = 100;
-        }
-        sink_.onLightBrightness(static_cast<uint8_t>(percent));
-    } else if (strcmp(topic, mqtt::LIGHT_MOTION_CMD) == 0) {
-        sink_.onLightMotionMode(on);
-        client_.publish(mqtt::LIGHT_MOTION_STATE, on ? "ON" : "OFF", true);
-    } else if (strcmp(topic, mqtt::FLOOR_CMD) == 0) {
-        sink_.onFloorPower(on);
-    } else if (strcmp(topic, mqtt::FLOOR_MOTION_CMD) == 0) {
-        sink_.onFloorMotionMode(on);
-        client_.publish(mqtt::FLOOR_MOTION_STATE, on ? "ON" : "OFF", true);
-    } else if (strcmp(topic, mqtt::FLOOR_TARGET) == 0) {
-        const float targetC = static_cast<float>(atof(message));
-
-        // Команда всегда применяется (в том числе сброс таймера пола).
-        sink_.onFloorTargetTemp(targetC);
-
-        // targetTemp — одновременно команда и retained-состояние.
-        // Брокер может вернуть нашу же публикацию; публикуем только при
-        // реальном изменении, иначе получается MQTT-петля.
-        if (targetC == lastTargetC_) {
-            return;
-        }
-
-        char targetPayload[16] = {0};
-        snprintf(targetPayload, sizeof(targetPayload), "%.1f", targetC);
-        if (client_.publish(mqtt::FLOOR_TARGET, targetPayload, true)) {
-            lastTargetC_ = targetC;
-        }
+    // Вся валидация и маршрутизация — в чистом MqttRouter; publish() здесь не вызывается.
+    if (!router_.dispatch(topic, payload, length)) {
+        Serial.printf("[MQTT] ignored invalid payload on [%s]\n", topic != nullptr ? topic : "");
     }
 }
 
@@ -152,17 +152,13 @@ void NetworkManager::subscribeAll() {
     client_.subscribe(mqtt::LIGHT_MOTION_CMD);
     client_.subscribe(mqtt::FLOOR_CMD);
     client_.subscribe(mqtt::FLOOR_MOTION_CMD);
-    client_.subscribe(mqtt::FLOOR_TARGET);
+    client_.subscribe(mqtt::FLOOR_TARGET_CMD);
 }
 
-void NetworkManager::publishInitialStates() {
-    client_.publish(mqtt::LIGHT_STATE, "OFF", true);
-    client_.publish(mqtt::LIGHT_BRIGHTNESS_STATE, "100", true);
-    client_.publish(mqtt::LIGHT_MOTION_STATE, "OFF", true);
-    client_.publish(mqtt::FLOOR_STATE, "OFF", true);
-    client_.publish(mqtt::FLOOR_HEAT_STATE, "OFF", true);
-    client_.publish(mqtt::FLOOR_MOTION_STATE, "OFF", true);
-    client_.publish(mqtt::FLOOR_TARGET, "30.0", true);
-    lastTargetC_ = 30.0f;
-    client_.publish(mqtt::LIGHT_MOVE, "OFF", false);
+void NetworkManager::triggerWatchdogReboot(const char* reason) {
+    Serial.printf("[NET] Watchdog 5m reboot (%s)\n", reason);
+    events_.onWatchdogReboot();
+    Serial.flush();
+    delay(50);
+    ESP.restart();
 }

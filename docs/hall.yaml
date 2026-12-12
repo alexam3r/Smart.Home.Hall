@@ -101,11 +101,10 @@ mqtt:
         - "heat"
 
       # --- ЦЕЛЕВАЯ ТЕМПЕРАТУРА (Регулятор) ---
-      # Один топик: команда и retained-состояние.
-      # Прошивка публикует сюда уставку только при её изменении,
-      # поэтому эхо от брокера не создаёт петлю.
+      # Раздельные топики команды и retained-состояния (итерация Neon):
+      # эхо брокера и осцилляция полностью исключены.
       temperature_command_topic: "home/hall/floor/targetTemp"
-      temperature_state_topic: "home/hall/floor/targetTemp"
+      temperature_state_topic: "home/hall/floor/targetTemp_state"
 
       # Начальная уставка — только до первого retained-сообщения.
       initial: 30

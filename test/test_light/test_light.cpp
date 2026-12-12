@@ -24,6 +24,8 @@ public:
     int stateChanges = 0;
     int settledCount = 0;
     uint8_t settledPercent = 0;
+    bool motionMode = false;
+    int motionChanges = 0;
 
     void onLightStateChanged(bool value) override {
         on = value;
@@ -32,6 +34,10 @@ public:
     void onBrightnessSettled(uint8_t percent) override {
         settledPercent = percent;
         ++settledCount;
+    }
+    void onMotionModeChanged(bool value) override {
+        motionMode = value;
+        ++motionChanges;
     }
 };
 
@@ -214,6 +220,12 @@ void test_motion_turns_light_on_only_in_motion_mode() {
     TEST_ASSERT_FALSE(light.isOn());
 
     light.setMotionMode(true, 1000);
+    TEST_ASSERT_TRUE(observer.motionMode);
+    TEST_ASSERT_EQUAL_INT(1, observer.motionChanges);
+
+    light.setMotionMode(true, 1500);
+    TEST_ASSERT_EQUAL_INT(1, observer.motionChanges);
+
     light.onMotion(2000);
     TEST_ASSERT_TRUE(light.isOn());
     TEST_ASSERT_EQUAL_INT(1, observer.stateChanges);

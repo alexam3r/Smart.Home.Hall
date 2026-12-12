@@ -1,7 +1,5 @@
 #include <Arduino.h>
 
-#include <cstdio>
-
 #include "Config.h"
 #include "MqttTopics.h"
 #include "NetworkManager.h"
@@ -13,6 +11,7 @@
 #endif
 #include "core/FloorThermostat.h"
 #include "core/LightController.h"
+#include "core/StatePublisher.h"
 #include "core/TelemetryFormatter.h"
 #include "hal/ArduinoPwm.h"
 #include "hal/ArduinoRelay.h"
@@ -42,52 +41,52 @@ constexpr FloorConfig kFloorConfig{
     cfg::FLOOR_SAFETY_TIMEOUT_MS,
     cfg::FLOOR_STALE_TIMEOUT_MS,
     cfg::FLOOR_DEFAULT_TARGET_C,
+    cfg::FLOOR_MIN_TARGET_C,
+    cfg::FLOOR_MAX_TARGET_C,
+    cfg::FLOOR_HARD_MAX_TEMP_C,
 };
+
+StatePublisher statePublisher;
 
 class SerialLightObserver : public ILightObserver {
 public:
-    void attach(NetworkManager* network) { network_ = network; }
-
     void onLightStateChanged(bool on) override {
         Serial.printf("[LIGHT] state -> %s\n", on ? "ON" : "OFF");
-        if (network_ != nullptr) {
-            network_->publish(mqtt::LIGHT_STATE, on ? "ON" : "OFF", true);
-        }
+        statePublisher.setLightState(on);
     }
 
     void onBrightnessSettled(uint8_t percent) override {
         Serial.printf("[LIGHT] brightness settled -> %u%%\n", percent);
-        if (network_ != nullptr) {
-            char payload[4] = {0};
-            snprintf(payload, sizeof(payload), "%u", static_cast<unsigned>(percent));
-            network_->publish(mqtt::LIGHT_BRIGHTNESS_STATE, payload, true);
-        }
+        statePublisher.setBrightness(percent);
     }
 
-private:
-    NetworkManager* network_ = nullptr;
+    void onMotionModeChanged(bool on) override {
+        Serial.printf("[LIGHT] motion mode -> %s\n", on ? "ON" : "OFF");
+        statePublisher.setLightMotion(on);
+    }
 };
 
 class SerialFloorObserver : public IFloorObserver {
 public:
-    void attach(NetworkManager* network) { network_ = network; }
-
     void onMasterChanged(bool on) override {
         Serial.printf("[FLOOR] master -> %s\n", on ? "ON" : "OFF");
-        if (network_ != nullptr) {
-            network_->publish(mqtt::FLOOR_STATE, on ? "ON" : "OFF", true);
-        }
+        statePublisher.setFloorMaster(on);
     }
 
     void onHeatChanged(bool on) override {
         Serial.printf("[FLOOR] relay -> %s\n", on ? "ON" : "OFF");
-        if (network_ != nullptr) {
-            network_->publish(mqtt::FLOOR_HEAT_STATE, on ? "ON" : "OFF", true);
-        }
+        statePublisher.setFloorHeat(on);
     }
 
-private:
-    NetworkManager* network_ = nullptr;
+    void onMotionModeChanged(bool on) override {
+        Serial.printf("[FLOOR] motion mode -> %s\n", on ? "ON" : "OFF");
+        statePublisher.setFloorMotion(on);
+    }
+
+    void onTargetChanged(float targetC) override {
+        Serial.printf("[FLOOR] target -> %.1fC\n", static_cast<double>(targetC));
+        statePublisher.setFloorTarget(targetC);
+    }
 };
 
 class CommandSink : public IMqttCommandSink {
@@ -131,8 +130,31 @@ SerialFloorObserver floorObserver;
 LightController light(pwm, lightObserver, kLightConfig, 0);
 FloorThermostat floorThermostat(relay, floorObserver, kFloorConfig, 0);
 
+class NetworkEvents : public INetworkEvents {
+public:
+    void attach(NetworkManager* network) { network_ = network; }
+
+    void onMqttConnected(bool firstConnect) override {
+        // Ресинхронизация всех актуальных состояний при старте и каждом реконнекте.
+        statePublisher.markAllDirty(firstConnect);
+        if (network_ != nullptr) {
+            statePublisher.flush(*network_);
+        }
+    }
+
+    void onWatchdogReboot() override {
+        // Безопасное отключение нагрузок перед программной перезагрузкой.
+        relay.writeRelay(false);
+        pwm.writeDuty(0);
+    }
+
+private:
+    NetworkManager* network_ = nullptr;
+};
+
 CommandSink commandSink;
-NetworkManager network(commandSink, WIFI_SSID, WIFI_PASS, MQTT_USER, MQTT_PASS,
+NetworkEvents networkEvents;
+NetworkManager network(commandSink, networkEvents, WIFI_SSID, WIFI_PASS, MQTT_USER, MQTT_PASS,
                        cfg::MQTT_CLIENT_ID);
 
 SensorManager sensors(sensorBus, 0, kSensorConfig);
@@ -171,19 +193,18 @@ void publishTelemetry(uint32_t now, const SensorSnapshot& snapshot) {
 }  // namespace
 
 void setup() {
+    relay.begin();
+    pwm.begin();
     Serial.begin(115200);
 
-    pwm.begin();
-    relay.begin();
     pinMode(cfg::PIN_PIR, INPUT);
     sensorBus.begin();
 
     commandSink.attach(&light, &floorThermostat);
-    lightObserver.attach(&network);
-    floorObserver.attach(&network);
+    networkEvents.attach(&network);
     network.begin();
 
-    Serial.println("[SYS] Argon ready");
+    Serial.printf("[SYS] %s ready\n", cfg::FW_VERSION);
 }
 
 void loop() {
@@ -204,30 +225,37 @@ void loop() {
     }
 
     if (sensors.takeMotionStarted()) {
-        Serial.println("[PIR] motion started");
-        network.publish(mqtt::LIGHT_MOVE, "ON", false);
+        Serial.println(F("[PIR] motion started"));
+        statePublisher.setPirMove(true);
         light.onMotion(now);
         floorThermostat.onMotion(now);
     }
     if (sensors.takeMotionStopped()) {
-        Serial.println("[PIR] motion stopped");
-        network.publish(mqtt::LIGHT_MOVE, "OFF", false);
+        Serial.println(F("[PIR] motion stopped"));
+        statePublisher.setPirMove(false);
     }
 
     light.update(now);
     floorThermostat.update(now);
+
+    if (statePublisher.hasPending() && network.connected()) {
+        statePublisher.flush(network);
+    }
 
     if (now - lastTelemetryMs >= cfg::TELEMETRY_INTERVAL_MS) {
         lastTelemetryMs = now;
         publishTelemetry(now, snapshot);
     }
 
-    if (now - lastSensorLogMs >= 5000) {
+    if (now - lastSensorLogMs >= cfg::SENSOR_LOG_INTERVAL_MS) {
         lastSensorLogMs = now;
         Serial.printf("[SENS] floor=%.1fC raw=%.1fC valid=%d air=%.1fC/%.1f%% valid=%d pir=%d\n",
-                      snapshot.floorTempC, snapshot.floorLastReadC,
+                      static_cast<double>(snapshot.floorTempC),
+                      static_cast<double>(snapshot.floorLastReadC),
                       static_cast<int>(snapshot.floorValid),
-                      snapshot.airTempC, snapshot.airHumPct, static_cast<int>(snapshot.airValid),
+                      static_cast<double>(snapshot.airTempC),
+                      static_cast<double>(snapshot.airHumPct),
+                      static_cast<int>(snapshot.airValid),
                       static_cast<int>(snapshot.pirRaw));
     }
 }

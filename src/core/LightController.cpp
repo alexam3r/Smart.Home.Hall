@@ -44,8 +44,11 @@ void LightController::setBrightness(uint8_t percent, uint32_t now) {
 }
 
 void LightController::setMotionMode(bool on, uint32_t now) {
-    motionMode_ = on;
     lastActivityMs_ = now;
+    if (motionMode_ != on) {
+        motionMode_ = on;
+        observer_.onMotionModeChanged(on);
+    }
 }
 
 void LightController::onMotion(uint32_t now) {

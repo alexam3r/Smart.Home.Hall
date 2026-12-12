@@ -6,8 +6,8 @@
 
 namespace {
 
-constexpr FloorConfig kCfg{0.5f, 1000, 2000, 3000, 30.0f};
-constexpr FloorConfig kLong{0.5f, 10000, 20000, 3000, 30.0f};
+constexpr FloorConfig kCfg{0.5f, 1000, 2000, 3000, 30.0f, 25.0f, 35.0f, 42.0f};
+constexpr FloorConfig kLong{0.5f, 10000, 20000, 3000, 30.0f, 25.0f, 35.0f, 42.0f};
 
 class FakeRelay : public IRelayOutput {
 public:
@@ -25,8 +25,12 @@ class FakeObserver : public IFloorObserver {
 public:
     bool master = false;
     bool heat = false;
+    bool motionMode = false;
+    float lastTarget = 0.0f;
     int masterChanges = 0;
     int heatChanges = 0;
+    int motionChanges = 0;
+    int targetChanges = 0;
 
     void onMasterChanged(bool value) override {
         master = value;
@@ -35,6 +39,14 @@ public:
     void onHeatChanged(bool value) override {
         heat = value;
         ++heatChanges;
+    }
+    void onMotionModeChanged(bool value) override {
+        motionMode = value;
+        ++motionChanges;
+    }
+    void onTargetChanged(float targetC) override {
+        lastTarget = targetC;
+        ++targetChanges;
     }
 };
 
@@ -255,6 +267,89 @@ void test_master_on_uses_cached_sample() {
     TEST_ASSERT_TRUE(floor.heat());
 }
 
+void test_target_rejects_nan_inf_and_out_of_range() {
+    FakeRelay relay;
+    FakeObserver observer;
+    FloorThermostat floor(relay, observer, kCfg, 0);
+
+    floor.setMaster(true, 0);
+    floor.onSample(28.0f, 0);
+    TEST_ASSERT_TRUE(floor.heat());
+
+    TEST_ASSERT_FALSE(floor.setTarget(NAN, 500));
+    TEST_ASSERT_FALSE(floor.setTarget(INFINITY, 500));
+    TEST_ASSERT_FALSE(floor.setTarget(-INFINITY, 500));
+    TEST_ASSERT_FALSE(floor.setTarget(24.9f, 500));
+    TEST_ASSERT_FALSE(floor.setTarget(35.1f, 500));
+    TEST_ASSERT_FALSE(floor.setTarget(300.0f, 500));
+
+    TEST_ASSERT_EQUAL_FLOAT(30.0f, floor.target());
+    TEST_ASSERT_EQUAL_INT(0, observer.targetChanges);
+    TEST_ASSERT_TRUE(floor.heat());
+
+    // Невалидная уставка не должна сбрасывать таймер бездействия.
+    floor.update(1999);
+    TEST_ASSERT_TRUE(floor.master());
+    floor.update(2000);
+    TEST_ASSERT_FALSE(floor.master());
+    TEST_ASSERT_FALSE(floor.heat());
+}
+
+void test_target_quantizes_to_tenths_and_notifies_observer() {
+    FakeRelay relay;
+    FakeObserver observer;
+    FloorThermostat floor(relay, observer, kCfg, 0);
+
+    floor.setMaster(true, 0);
+    TEST_ASSERT_TRUE(floor.setTarget(28.54f, 500));
+    TEST_ASSERT_EQUAL_FLOAT(28.5f, floor.target());
+    TEST_ASSERT_EQUAL_FLOAT(28.5f, observer.lastTarget);
+    TEST_ASSERT_EQUAL_INT(1, observer.targetChanges);
+
+    // Повтор той же уставки не уведомляет наблюдателя, но сбрасывает таймер.
+    TEST_ASSERT_TRUE(floor.setTarget(28.5f, 1500));
+    TEST_ASSERT_EQUAL_INT(1, observer.targetChanges);
+
+    floor.update(3499);
+    TEST_ASSERT_TRUE(floor.master());
+    floor.update(3500);
+    TEST_ASSERT_FALSE(floor.master());
+}
+
+void test_hard_max_temp_turns_heat_off_unconditionally() {
+    FakeRelay relay;
+    FakeObserver observer;
+    FloorThermostat floor(relay, observer, kCfg, 0);
+
+    floor.setMaster(true, 0);
+    TEST_ASSERT_TRUE(floor.setTarget(35.0f, 0));
+    floor.onSample(34.0f, 0);
+    TEST_ASSERT_TRUE(floor.heat());
+    TEST_ASSERT_TRUE(relay.on);
+
+    floor.onSample(42.0f, 100);
+    TEST_ASSERT_FALSE(floor.heat());
+    TEST_ASSERT_FALSE(relay.on);
+    TEST_ASSERT_TRUE(floor.master());
+}
+
+void test_motion_mode_notifies_observer() {
+    FakeRelay relay;
+    FakeObserver observer;
+    FloorThermostat floor(relay, observer, kCfg, 0);
+
+    floor.setMotionMode(true, 100);
+    TEST_ASSERT_TRUE(observer.motionMode);
+    TEST_ASSERT_EQUAL_INT(1, observer.motionChanges);
+
+    floor.setMotionMode(true, 200);
+    TEST_ASSERT_EQUAL_INT(1, observer.motionChanges);
+
+    floor.setMotionMode(false, 300);
+    TEST_ASSERT_FALSE(observer.motionMode);
+    TEST_ASSERT_EQUAL_INT(2, observer.motionChanges);
+}
+
 }  // namespace
 
 int main(int, char **) {
@@ -273,5 +368,9 @@ int main(int, char **) {
     RUN_TEST(test_temperature_below_five_is_ignored);
     RUN_TEST(test_sensor_invalid_turns_heat_off_but_keeps_master);
     RUN_TEST(test_master_on_uses_cached_sample);
+    RUN_TEST(test_target_rejects_nan_inf_and_out_of_range);
+    RUN_TEST(test_target_quantizes_to_tenths_and_notifies_observer);
+    RUN_TEST(test_hard_max_temp_turns_heat_off_unconditionally);
+    RUN_TEST(test_motion_mode_notifies_observer);
     return UNITY_END();
 }

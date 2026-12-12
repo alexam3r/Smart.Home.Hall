@@ -13,6 +13,8 @@ public:
     virtual ~IFloorObserver() = default;
     virtual void onMasterChanged(bool on) = 0;
     virtual void onHeatChanged(bool on) = 0;
+    virtual void onMotionModeChanged(bool on) = 0;
+    virtual void onTargetChanged(float targetC) = 0;
 };
 
 struct FloorConfig {
@@ -21,6 +23,9 @@ struct FloorConfig {
     uint32_t safetyTimeoutMs;
     uint32_t staleTimeoutMs;
     float defaultTargetC;
+    float minTargetC;
+    float maxTargetC;
+    float hardMaxTempC;
 };
 
 class FloorThermostat {
@@ -29,7 +34,7 @@ public:
 
     void setMaster(bool on, uint32_t now);
     void setMotionMode(bool on, uint32_t now);
-    void setTarget(float targetC, uint32_t now);
+    bool setTarget(float targetC, uint32_t now);
     void onMotion(uint32_t now);
     void onSample(float floorTempC, uint32_t now);
     void onSensorInvalid(uint32_t now);

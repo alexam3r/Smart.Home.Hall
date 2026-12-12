@@ -13,6 +13,7 @@ public:
     virtual ~ILightObserver() = default;
     virtual void onLightStateChanged(bool on) = 0;
     virtual void onBrightnessSettled(uint8_t percent) = 0;
+    virtual void onMotionModeChanged(bool on) = 0;
 };
 
 struct LightConfig {

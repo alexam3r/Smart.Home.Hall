@@ -48,27 +48,27 @@
     "semantic_hash": ""
   },
   "include/Config.h": {
-    "mtime": 1792523326.81877,
-    "seen": 1792523381.181924,
-    "ast_hash": "e56f9033dc23a12acb22c8c6555075dd",
+    "mtime": 1797113237.4230487,
+    "seen": 1797113392.540628,
+    "ast_hash": "a73969869a7bb36cf3eb7d26cdb862be",
     "semantic_hash": ""
   },
   "include/MqttTopics.h": {
-    "mtime": 1792525954.1868777,
-    "seen": 1792526012.2595015,
-    "ast_hash": "a8c5acea0be6e417390eced6ec6b4bc8",
+    "mtime": 1797113237.4280488,
+    "seen": 1797113392.540629,
+    "ast_hash": "cafcbee9927d14c6f9e8fde8f12e5aaf",
     "semantic_hash": ""
   },
   "src/main.cpp": {
-    "mtime": 1792523393.0709443,
-    "seen": 1792523412.9683416,
-    "ast_hash": "62cbb242be85cda23b2609d33cf7591c",
+    "mtime": 1797113378.2811084,
+    "seen": 1797113392.5406537,
+    "ast_hash": "3fd36d79315f23ffd764419b38ffeeaa",
     "semantic_hash": ""
   },
   "test/test_smoke/test_smoke.cpp": {
-    "mtime": 1792525954.1870575,
-    "seen": 1792526012.259608,
-    "ast_hash": "69df4c362e3a081d2fd6bc3bd31d8fac",
+    "mtime": 1797113237.4410493,
+    "seen": 1797113392.5406592,
+    "ast_hash": "f8a3777029e828048038d4b55ff4e1d3",
     "semantic_hash": ""
   },
   "include/core/SensorManager.h": {
@@ -114,9 +114,9 @@
     "semantic_hash": ""
   },
   "include/core/LightController.h": {
-    "mtime": 1792521237.030556,
-    "seen": 1792521246.046415,
-    "ast_hash": "7a87409881e39c5c1441a822d4e6d726",
+    "mtime": 1797113378.2521076,
+    "seen": 1797113392.5406344,
+    "ast_hash": "53711d5415b6915193976d013d95974f",
     "semantic_hash": ""
   },
   "include/hal/ArduinoPwm.h": {
@@ -132,9 +132,9 @@
     "semantic_hash": ""
   },
   "src/core/LightController.cpp": {
-    "mtime": 1792523320.193943,
-    "seen": 1792523381.1819515,
-    "ast_hash": "8ec45de81b42e4b570ad679f3677f3fe",
+    "mtime": 1797113378.2571077,
+    "seen": 1797113392.5406458,
+    "ast_hash": "0dd9b768fadba1887134ea46414a565c",
     "semantic_hash": ""
   },
   "src/hal/ArduinoPwm.cpp": {
@@ -150,9 +150,9 @@
     "semantic_hash": ""
   },
   "test/test_light/test_light.cpp": {
-    "mtime": 1792523294.3219721,
-    "seen": 1792523381.181961,
-    "ast_hash": "f571f007246f19a9fad606749524b789",
+    "mtime": 1797113378.2631078,
+    "seen": 1797113392.5406566,
+    "ast_hash": "c05ac0e2f8a0469f2bf70e14f305e745",
     "semantic_hash": ""
   },
   "tools/gen_cie_lut.py": {
@@ -162,9 +162,9 @@
     "semantic_hash": ""
   },
   "include/core/FloorThermostat.h": {
-    "mtime": 1792523320.1936955,
-    "seen": 1792523381.1819348,
-    "ast_hash": "ae8360d72c7ee483c7807e9498041f61",
+    "mtime": 1797113282.3330243,
+    "seen": 1797113392.5406334,
+    "ast_hash": "f6a6f446f239fd9fa3461b620caf1261",
     "semantic_hash": ""
   },
   "include/hal/ArduinoRelay.h": {
@@ -174,9 +174,9 @@
     "semantic_hash": ""
   },
   "src/core/FloorThermostat.cpp": {
-    "mtime": 1792523320.1935039,
-    "seen": 1792523381.1819506,
-    "ast_hash": "88a2a64f5681a8b70e5168e9028e65ec",
+    "mtime": 1797113282.3360243,
+    "seen": 1797113392.5406451,
+    "ast_hash": "0b64b000849c6630da5a632ca68dcca7",
     "semantic_hash": ""
   },
   "src/hal/ArduinoRelay.cpp": {
@@ -186,15 +186,15 @@
     "semantic_hash": ""
   },
   "test/test_floor/test_floor.cpp": {
-    "mtime": 1792523294.3217452,
-    "seen": 1792523381.1819599,
-    "ast_hash": "24ea3e6ae87e441107672ea1d87213ce",
+    "mtime": 1797113282.3400245,
+    "seen": 1797113392.5406559,
+    "ast_hash": "e6f7e7964bd9f116742b0b6e40267d2c",
     "semantic_hash": ""
   },
   "include/NetworkManager.h": {
-    "mtime": 1792525954.1871636,
-    "seen": 1792526012.2595084,
-    "ast_hash": "96e30eb8bda11e3d6fe1a2bee884e158",
+    "mtime": 1797113378.269108,
+    "seen": 1797113392.54063,
+    "ast_hash": "dce0ae1f61f060bcb3b8af4dcb6a080c",
     "semantic_hash": ""
   },
   "include/core/TelemetryFormatter.h": {
@@ -204,9 +204,9 @@
     "semantic_hash": ""
   },
   "src/NetworkManager.cpp": {
-    "mtime": 1792525996.9901147,
-    "seen": 1792526012.2595568,
-    "ast_hash": "45b2b82f42cfb823a84998e347202df8",
+    "mtime": 1797113378.2741082,
+    "seen": 1797113392.5406432,
+    "ast_hash": "2d340311de17fbea065a9ab8fc689f56",
     "semantic_hash": ""
   },
   "src/core/TelemetryFormatter.cpp": {
@@ -228,15 +228,51 @@
     "semantic_hash": ""
   },
   "docs/hall.yaml": {
-    "mtime": 1792525962.9267237,
-    "seen": 1792526012.2596364,
-    "ast_hash": "c33152070187e20f8adeab28544daecb",
+    "mtime": 1797113378.2871084,
+    "seen": 1797113392.5406232,
+    "ast_hash": "32f5877c8124a6b6b3aca13ff3eb431a",
     "semantic_hash": ""
   },
   "docs/hardware-test-report.md": {
     "mtime": 1792527889.028289,
     "seen": 1792527901.3647406,
     "ast_hash": "94c57c35ce7cebcd514463f8c87229a9",
+    "semantic_hash": ""
+  },
+  "include/core/MqttRouter.h": {
+    "mtime": 1797113311.8586655,
+    "seen": 1797113392.5406356,
+    "ast_hash": "db1a355f56009a6dbac8aab71f2d8562",
+    "semantic_hash": ""
+  },
+  "include/core/StatePublisher.h": {
+    "mtime": 1797113311.8636656,
+    "seen": 1797113392.540639,
+    "ast_hash": "5b3dddc644265e0adf099794a72b9948",
+    "semantic_hash": ""
+  },
+  "src/core/MqttRouter.cpp": {
+    "mtime": 1797113311.8616657,
+    "seen": 1797113392.5406466,
+    "ast_hash": "c4d2e18b717ce9e4d7007b9d106b4393",
+    "semantic_hash": ""
+  },
+  "src/core/StatePublisher.cpp": {
+    "mtime": 1797113311.8666658,
+    "seen": 1797113392.540649,
+    "ast_hash": "6da22df66a8baa899608e1ba3f7a73fb",
+    "semantic_hash": ""
+  },
+  "test/test_mqtt_router/test_mqtt_router.cpp": {
+    "mtime": 1797113311.8706658,
+    "seen": 1797113392.5406575,
+    "ast_hash": "bcaf092f11f7b75ea63db2454470af06",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/plans/2026-12-13-neon-refactoring.md": {
+    "mtime": 1797112933.0163977,
+    "seen": 1797113392.5406682,
+    "ast_hash": "1d2245cf07a873055822f8d0599f1c5e",
     "semantic_hash": ""
   }
 }

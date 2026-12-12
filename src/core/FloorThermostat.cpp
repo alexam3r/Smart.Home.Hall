@@ -1,5 +1,7 @@
 #include "core/FloorThermostat.h"
 
+#include <cmath>
+
 #include "core/SensorLimits.h"
 
 FloorThermostat::FloorThermostat(IRelayOutput& relay, IFloorObserver& observer,
@@ -20,15 +22,27 @@ void FloorThermostat::setMaster(bool on, uint32_t now) {
 }
 
 void FloorThermostat::setMotionMode(bool on, uint32_t now) {
-    motionMode_ = on;
     lastActivityMs_ = now;
+    if (motionMode_ != on) {
+        motionMode_ = on;
+        observer_.onMotionModeChanged(on);
+    }
     recomputeHeat(now);
 }
 
-void FloorThermostat::setTarget(float targetC, uint32_t now) {
-    target_ = targetC;
+bool FloorThermostat::setTarget(float targetC, uint32_t now) {
+    if (!std::isfinite(targetC) || targetC < config_.minTargetC || targetC > config_.maxTargetC) {
+        return false;
+    }
+    // Квантуем до десятых градуса для совпадения с публикацией в MQTT.
+    const float quantized = std::round(targetC * 10.0f) / 10.0f;
     lastActivityMs_ = now;
+    if (quantized != target_) {
+        target_ = quantized;
+        observer_.onTargetChanged(target_);
+    }
     recomputeHeat(now);
+    return true;
 }
 
 void FloorThermostat::onMotion(uint32_t now) {
@@ -73,7 +87,8 @@ void FloorThermostat::recomputeHeat(uint32_t now) {
         hasSample_ && static_cast<int32_t>(now - lastValidSampleMs_) <
                           static_cast<int32_t>(config_.staleTimeoutMs);
 
-    if (!master_ || !windowActive || !sampleFresh) {
+    // Аварийная отсечка по предельной температуре пола действует безусловно.
+    if (!master_ || !windowActive || !sampleFresh || floorTempC_ >= config_.hardMaxTempC) {
         next = false;
     } else if (floorTempC_ < target_ - config_.hysteresisC) {
         next = true;

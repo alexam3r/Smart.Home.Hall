@@ -3,23 +3,26 @@
 namespace mqtt {
 
 // Команды (контроллер подписан, retain не используется).
-constexpr char LIGHT_CMD[] = "home/hall/light/light";
-constexpr char LIGHT_BRIGHTNESS_CMD[] = "home/hall/light/brightness";
-constexpr char LIGHT_MOTION_CMD[] = "home/hall/light/moveDetection";
-constexpr char FLOOR_CMD[] = "home/hall/floor/floor";
-constexpr char FLOOR_MOTION_CMD[] = "home/hall/floor/moveDetection";
-constexpr char FLOOR_TARGET[] = "home/hall/floor/targetTemp";
+inline constexpr char LIGHT_CMD[] = "home/hall/light/light";
+inline constexpr char LIGHT_BRIGHTNESS_CMD[] = "home/hall/light/brightness";
+inline constexpr char LIGHT_MOTION_CMD[] = "home/hall/light/moveDetection";
+inline constexpr char FLOOR_CMD[] = "home/hall/floor/floor";
+inline constexpr char FLOOR_MOTION_CMD[] = "home/hall/floor/moveDetection";
+inline constexpr char FLOOR_TARGET_CMD[] = "home/hall/floor/targetTemp";
 
 // Состояния.
-constexpr char LIGHT_STATE[] = "home/hall/light/light_state";
-constexpr char LIGHT_BRIGHTNESS_STATE[] = "home/hall/light/brightness_state";
-constexpr char LIGHT_MOTION_STATE[] = "home/hall/light/moveDetection_state";
-constexpr char LIGHT_MOVE[] = "home/hall/light/move";
-constexpr char FLOOR_STATE[] = "home/hall/floor/floor_state";
-constexpr char FLOOR_HEAT_STATE[] = "home/hall/floor/floor_heat_state";
-constexpr char FLOOR_MOTION_STATE[] = "home/hall/floor/moveDetection_state";
+inline constexpr char LIGHT_STATE[] = "home/hall/light/light_state";
+inline constexpr char LIGHT_BRIGHTNESS_STATE[] = "home/hall/light/brightness_state";
+inline constexpr char LIGHT_MOTION_STATE[] = "home/hall/light/moveDetection_state";
+inline constexpr char LIGHT_MOVE[] = "home/hall/light/move";
+inline constexpr char FLOOR_STATE[] = "home/hall/floor/floor_state";
+inline constexpr char FLOOR_HEAT_STATE[] = "home/hall/floor/floor_heat_state";
+inline constexpr char FLOOR_MOTION_STATE[] = "home/hall/floor/moveDetection_state";
+inline constexpr char FLOOR_TARGET_STATE[] = "home/hall/floor/targetTemp_state";
 
-// Телеметрия.
-constexpr char TELEMETRY_STATE[] = "home/hall/state";
+// Доступность (LWT), телеметрия и диагностика.
+inline constexpr char AVAILABILITY[] = "home/hall/availability";
+inline constexpr char TELEMETRY_STATE[] = "home/hall/state";
+inline constexpr char DIAG_STATE[] = "home/hall/diag";
 
 }  // namespace mqtt
