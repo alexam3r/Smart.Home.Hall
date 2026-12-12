@@ -1,18 +1,16 @@
 # Smart Home Hall — умный коридор на ESP8266
 
-Прошивка контроллера «умного коридора»: LED-подсветка с плавным розжигом, тёплый пол с термостатом, датчики движения, температуры и влажности, управление и телеметрия по MQTT для Home Assistant и Node-RED.
-
-> **Статус: рефакторинг Argon завершён и испытан на железе 2026-10-20.** Все модули собраны, MQTT и телеметрия подключены; 42 native-теста зелёные. Финальные правки (один `targetTemp` без петли, стабильный DS18B20, HA state) проверены на устройстве, замечаний нет. Проект заморожен; снимок — тег `argon-2026-10-20.1`.
+Прошивка контроллера «умного коридора» (актуальная итерация **Neon**, `neon-1.0.0`): LED-подсветка с плавным розжигом, тёплый пол с TPI-термостатом и защитой от аварий, неблокирующий опрос датчиков, управление и телеметрия по MQTT для Home Assistant и Node-RED, обновление по Wi-Fi (OTA).
 
 ## Возможности
 
-- **Свет.** LED-лента 24 В (122 Вт): ШИМ 4 кГц / 10 бит, кривая CIE1931, плавный переход 2 с, реверс с текущей яркости при обратной команде.
-- **Автосвет по движению.** PIR включает свет и продлевает таймеры; бездействие выключает свет через 1 минуту (режим движения) или 1 час (защитный режим).
-- **Тёплый пол.** Мастер-выключатель, авторежим по движению, гистерезис ±0.5 °C, таймауты 1 ч / 12 ч, коммутация через SSR-40 DA.
-- **Датчики.** DS18B20 (температура пола, 1-Wire), AM2320 (температура и влажность воздуха, I²C), PIR.
-- **MQTT.** Команды, retain-статусы и JSON-телеметрия каждые 10 секунд.
-- **Живучесть.** Автопереподключение Wi-Fi/MQTT (попытка раз в 5 секунд) и `ESP.restart()` после 5 минут без связи.
-- **Безопасный старт.** После подачи питания всё выключено, состояния публикуются в MQTT, PIR игнорируется первые 10 секунд.
+- **Свет.** LED-лента 24 В (122 Вт): ШИМ 4 кГц / 10 бит, кривая CIE1931 с линейной интерполяцией в `PROGMEM`, пропорциональный плавный переход (2 с на 0→100%, мин. 150 мс), реверс с текущей точки.
+- **Автосвет по движению.** PIR с прогревом 10 с и программным антидребезгом 60 мс включает свет и продлевает таймеры; бездействие выключает свет через 1 мин (авто) или 1 ч (защита).
+- **Тёплый пол.** SSR-40 DA (600 Вт): диапазон уставки `25.0 … 35.0 °C`, аварийная отсечка перегрева `42.0 °C`, режим TPI (медленный ШИМ с окном 5 мин для точности ±0.1–0.2 °C) и классический гистерезис ±0.5 °C, детектор аномалий (`overheat`, `ssr_stuck_on`, `heater_no_response`), таймауты 1 ч / 12 ч.
+- **Неблокирующие датчики.** DS18B20 (пол, 1-Wire, асинхронно, кэш адреса, допуск 2 случайных сбоев с быстрым ретраем 2 с), AM2320 (воздух, I²C, собственный 3-фазный драйвер `< 0.5 мс` без `delay()` и библиотек Adafruit), PIR.
+- **Работа 24/7.** 64-битный счётчик времени (`micros64()`) — таймеры и `uptime` для MySQL никогда не переполняются через 24.85 / 49.71 суток.
+- **MQTT и живучесть.** Разделённые топики `targetTemp` / `targetTemp_state`, LWT `availability`, диагностика `home/hall/diag`, автоматическая ресинхронизация состояний при реконнекте, `setSocketTimeout(2)`, 5-минутный watchdog с сохранением настроек в RTC-память (с CRC32).
+- **OTA по Wi-Fi.** Прошивка без разборки корпуса через `ArduinoOTA` с паролем и принудительным отключением пола и света в момент старта заливки.
 
 ## Архитектура
 
@@ -23,259 +21,156 @@ flowchart TD
         Broker["MQTT broker<br/>gateway:1883"]
     end
 
-    subgraph net["Сеть"]
-        Manager["NetworkManager<br/>Wi-Fi · MQTT · watchdog"]
+    subgraph net["Сеть и OTA"]
+        Manager["NetworkManager<br/>Wi-Fi · MQTT · LWT · watchdog"]
+        Ota["OtaManager<br/>ArduinoOTA · safe shutdown"]
     end
 
-    subgraph core["Ядро · native-тесты"]
-        Light["LightController<br/>фейдер · реверс · таймеры"]
-        Floor["FloorThermostat<br/>гистерезис · таймеры · fail-safe"]
-        Sensors["SensorManager<br/>асинхронный опрос · PIR"]
-        Telemetry["TelemetryFormatter<br/>JSON · порядок ключей"]
-        Cie["Cie1931<br/>LUT в PROGMEM"]
+    subgraph core["Ядро (C++17 · native-тесты + ASan/UBSan)"]
+        Router["MqttRouter · StatePublisher"]
+        Light["LightController · Cie1931"]
+        Floor["FloorThermostat<br/>TPI · гистерезис · аномалии"]
+        Sensors["SensorManager · Am2320Protocol"]
+        Format["TelemetryFormatter · DiagFormatter"]
+        Rtc["RtcState (CRC32)"]
     end
 
     subgraph hal["HAL"]
-        Pwm["ArduinoPwm<br/>4 кГц · 10 бит"]
-        Relay["ArduinoRelay<br/>SSR"]
-        HwSensors["ArduinoSensors<br/>DS18B20 · AM2320 · PIR"]
+        Pwm["ArduinoPwm (4 кГц · кэш)"]
+        Relay["ArduinoRelay (SSR)"]
+        HwSensors["ArduinoSensors · Am2320Driver"]
+        EspRtc["EspRtcStorage"]
     end
 
-    subgraph hw["Железо"]
-        Led["LED-лента 24 В"]
-        Heater["Тёплый пол · SSR-40 DA"]
-    end
-
-    Secrets["Secrets.h<br/>Wi-Fi / MQTT"]
-    Config["Config.h<br/>пины · тайминги"]
-    Main["main.cpp<br/>сборка модулей"]
-
-    Secrets --> Manager
-    Config -.-> Main
-    Config -.-> Pwm
-    Main -.-> Manager
-    Main -.-> Light
-    Main -.-> Floor
-    Main -.-> Sensors
-    Main -.-> Telemetry
-
-    Manager <-->|"команды / статусы"| Broker
     Broker <--> Ha
-
-    Manager -->|"light/*"| Light
-    Light -->|"light_state · brightness_state"| Manager
-    Manager -->|"floor/*"| Floor
-    Floor -->|"floor_state · floor_heat_state"| Manager
-
-    Sensors -->|"PIR"| Light
-    Sensors -->|"PIR · T пола"| Floor
-    Sensors -->|"снимок"| Telemetry
-    Light -->|"состояние"| Telemetry
-    Floor -->|"состояние"| Telemetry
-    Telemetry -->|"home/hall/state"| Manager
-
-    Light --> Cie
+    Manager <--> Broker
+    Manager --> Router
+    Router --> Light
+    Router --> Floor
+    Light --> Router
+    Floor --> Router
+    Sensors --> Light
+    Sensors --> Floor
+    Sensors --> Format
+    Light --> Format
+    Floor --> Format
+    Format --> Manager
     Light --> Pwm
-    Pwm --> Led
     Floor --> Relay
-    Relay --> Heater
     HwSensors --> Sensors
+    Rtc --> EspRtc
+    Ota -.->|"safe off"| Relay
+    Ota -.->|"safe off"| Pwm
 ```
 
-Сплошные стрелки — вызовы и события, пунктир — конфигурация и сборка. `main.cpp` — composition root: он создаёт модули и связывает их, а чистое ядро не зависит от Arduino и проверяется через `pio test -e native`.
+Чистое ядро в `src/core/` не зависит от Arduino, не использует `ArduinoJson` и `Adafruit` и проверяется хост-тестами `pio test -e native` с AddressSanitizer и UBSan.
 
 ## Железо
 
 | Компонент | Подключение | Примечание |
 |---|---|---|
 | MCU | Wemos D1 Mini (ESP8266) | Платформа `espressif8266`, Arduino framework |
-| Питание | 24 В → XL4015 → 5 В | Питание Wemos |
-| Питание драйвера | 24 В → L7812 → 12 В | Питание драйвера MOSFET |
-| LED-лента 24 В, 122 Вт | **D7** (GPIO13) → TC4420 → IRFZ48N | ШИМ, прямая логика: 0 = выкл, 1023 = максимум |
-| Тёплый пол, SSR-40 DA 600 Вт | **D8** (GPIO15) через BS170 | Активный высокий уровень |
-| DS18B20 (пол) | **D5** (GPIO14) | 1-Wire |
-| AM2320 (воздух) | **D1** (GPIO5) — SCL, **D2** (GPIO4) — SDA | I²C |
+| Питание | 24 В → XL4015 → 5 В / L7812 → 12 В | 5 В для Wemos, 12 В для драйвера MOSFET |
+| LED-лента 24 В, 122 Вт | **D7** (GPIO13) → TC4420 → IRFZ48N | ШИМ 4 кГц / 10 бит, 0 = выкл, 1023 = макс |
+| Тёплый пол, SSR-40 DA 600 Вт | **D8** (GPIO15) через BS170 | Активный HIGH |
+| DS18B20 (пол) | **D5** (GPIO14) | 1-Wire, трёхпроводное питание |
+| AM2320 (воздух) | **D1** (GPIO5) — SCL, **D2** (GPIO4) — SDA | I²C, 100 кГц |
 | PIR (движение) | **D6** (GPIO12) | Цифровой вход |
 
-Пины и схема зафиксированы: устройство собрано и работает, при рефакторинге они не меняются.
-
-> ⚠️ Устройство коммутирует нагреватель через SSR и питается от 24 В — при сборке и подключении соблюдайте технику безопасности. Прошивка не заменяет аппаратную защиту.
+> ⚠️ Устройство коммутирует нагреватель 600 Вт через SSR и питается от 24 В. Программные защиты дополняют, но не заменяют аппаратную защиту.
 
 ## MQTT API
 
-Базовый префикс — `home/hall`, client ID — `ESP8266_Smart_Hall`. Брокер — Mosquitto на шлюзе по умолчанию (`WiFi.gatewayIP()`), порт 1883.
+Префикс — `home/hall`, client ID — `ESP8266_Smart_Hall`, брокер — `WiFi.gatewayIP():1883`.
 
 ### Команды (контроллер подписан, без retain)
 
 | Топик | Payload | Описание |
 |---|---|---|
-| `home/hall/light/light` | `ON` / `OFF` | Мастер-выключатель света |
+| `home/hall/light/light` | `ON` / `OFF` | Мастер-выключатель света (строго `ON`/`OFF`) |
 | `home/hall/light/brightness` | `1`…`100` | Яркость, % |
 | `home/hall/light/moveDetection` | `ON` / `OFF` | Автосвет по движению |
 | `home/hall/floor/floor` | `ON` / `OFF` | Мастер-выключатель пола |
 | `home/hall/floor/moveDetection` | `ON` / `OFF` | Автопол по движению |
-| `home/hall/floor/targetTemp` | float, °C | Уставка пола: команда и retained-состояние |
-
-Любая команда света сбрасывает таймер света, любая команда пола — таймер пола; срабатывание PIR сбрасывает оба таймера.
+| `home/hall/floor/targetTemp` | `25.0`…`35.0` | Команда уставки пола, °C (вне диапазона / мусор отклоняются) |
 
 ### Состояния (контроллер публикует)
 
 | Топик | Payload | Retain | Когда публикуется |
 |---|---|---|---|
-| `home/hall/light/light_state` | `ON` / `OFF` | да | Мгновенно при изменении состояния, не дожидаясь окончания перехода |
-| `home/hall/light/brightness_state` | `1`…`100` | да | По завершении плавного перехода |
-| `home/hall/light/moveDetection_state` | `ON` / `OFF` | да | При смене режима |
-| `home/hall/light/move` | `ON` / `OFF` | нет | По фронтам PIR |
+| `home/hall/availability` | `online` / `offline` | да | LWT при подключении / обрыве |
+| `home/hall/light/light_state` | `ON` / `OFF` | да | Мгновенно при изменении состояния и при реконнекте |
+| `home/hall/light/brightness_state` | `1`…`100` | да | По завершении перехода и при реконнекте |
+| `home/hall/light/moveDetection_state` | `ON` / `OFF` | да | При смене режима и при реконнекте |
+| `home/hall/light/move` | `ON` / `OFF` | нет | По фронтам PIR (после антидребезга 60 мс) |
 | `home/hall/floor/floor_state` | `ON` / `OFF` | да | Мастер-состояние пола |
-| `home/hall/floor/floor_heat_state` | `ON` / `OFF` | да | Только при реальном переключении реле SSR |
+| `home/hall/floor/floor_heat_state` | `ON` / `OFF` | да | Только при переключении реле SSR |
 | `home/hall/floor/moveDetection_state` | `ON` / `OFF` | да | При смене режима |
-| `home/hall/floor/targetTemp` | float, °C | да | При первом подключении — `30.0`; обновляется при изменении уставки |
-| `home/hall/state` | JSON | нет | Каждые 10 секунд |
+| `home/hall/floor/targetTemp_state` | `25.0`…`35.0` | да | Актуальная уставка пола (отдельный топик — без эхо-петли) |
+| `home/hall/state` | JSON | нет | Телеметрия каждые 10 секунд |
+| `home/hall/diag` | JSON | нет | Диагностика каждые 60 секунд |
 
-При первом подключении к MQTT контроллер один раз публикует все `*_state` = `OFF`, `brightness_state` = `100` и `targetTemp` = `30.0`.
+### Телеметрия (`home/hall/state`, 10 с)
 
-### Телеметрия
-
-`home/hall/state`, каждые 10 секунд, `retain = false`. Порядок ключей фиксирован — его разбирают Node-RED/MySQL:
+Строгий порядок ключей сохранён для парсера Node-RED / MySQL:
 
 ```json
 {"light_state":"ON","light_move_state":"ON","floor_state":"ON","floor_move_state":"ON","floor_heat_state":"OFF","floor_temp":27.4,"air_temp":22.1,"air_hum":41.5,"pir_raw":false,"since_move_s":37,"uptime":86400,"heap":31240}
 ```
 
-| Поле | Тип | Описание |
-|---|---|---|
-| `light_state` | string | Логическое состояние света |
-| `light_move_state` | string | Режим автосвета |
-| `floor_state` | string | Мастер-состояние пола |
-| `floor_move_state` | string | Режим автопола |
-| `floor_heat_state` | string | Фактическое состояние реле |
-| `floor_temp` | number \| null | Температура пола, °C |
-| `air_temp` | number \| null | Температура воздуха, °C |
-| `air_hum` | number \| null | Влажность воздуха, % |
-| `pir_raw` | bool | Текущий уровень PIR |
-| `since_move_s` | number | Секунд с последнего сброса таймера света |
-| `uptime` | number | Секунд с момента старта |
-| `heap` | number | Свободная память, байт |
+- `since_move_s` и `uptime` — 64-битные счётчики в секундах (не сбрасываются через 24.85 / 49.71 суток).
+- Ошибки датчиков (`-127`, `85`, `< 5 °C` для пола, `NaN`/`Inf`) передаются как `null`.
 
-Ошибки датчиков (`-127`, `85`, `NaN`, а для пола также значения ниже `5 °C`) передаются как `null`.
+### Диагностика (`home/hall/diag`, 60 с)
 
-### Тайминги
+```json
+{"fw":"neon-1.0.0","reset_reason":"External System","max_loop_us":420,"wifi_rssi":-58,"mqtt_reconnects":0,"ds_err":0,"am_err":0,"tpi_duty":50,"thermal_fault":"none","uptime_s":86400,"heap":31240}
+```
 
-| Параметр | Значение |
-|---|---|
-| ШИМ | 4 кГц, 10 бит (0…1023) |
-| Плавный переход | 2 с: 100 шагов × 20 мс |
-| Прогрев PIR после старта | 10 с |
-| Свет: таймаут при движении | 1 мин |
-| Свет: защитный таймаут | 1 ч |
-| Пол: таймаут при движении | 1 ч |
-| Пол: защитный таймаут | 12 ч |
-| Гистерезис пола | ±0.5 °C |
-| Опрос AM2320 | 15 с |
-| Опрос DS18B20 | 30 с, асинхронно; ожидание преобразования 850 мс |
-| Телеметрия | 10 с |
-| Watchdog связи | 5 мин → `ESP.restart()` |
+Значения `thermal_fault`: `none`, `overheat` (≥ 42 °C), `ssr_stuck_on` (рост температуры при выключенном реле), `heater_no_response` (нагрев 100% > 25 мин без роста на 0.2 °C).
 
 ## Home Assistant
 
-Готовый пакет MQTT — [`docs/hall.yaml`](docs/hall.yaml). Датчики температуры/влажности и `climate` читают JSON-телеметрию `home/hall/state` (`air_temp`, `air_hum`, `floor_temp`); отдельных топиков температур прошивка не публикует. Единственный топик уставки пола — `home/hall/floor/targetTemp` (camelCase): он же команда и retained-состояние. Прошивка публикует сюда значение только при изменении, поэтому эхо брокера не создаёт петлю; `climate` после рестарта HA видит текущую уставку контроллера.
+Актуальный пакет MQTT — [`docs/hall.yaml`](docs/hall.yaml): включает `targetTemp_state`, `availability` для всех сущностей и диагностические сенсоры (`RSSI`, `max_loop_us`, `tpi_duty`, `thermal_fault`). Подключается как `homeassistant/packages/hall.yaml`.
 
-Пакет подключается как обычный HA package (`homeassistant/packages/hall.yaml`) и требует перезагрузки Home Assistant.
-
-## Сборка и прошивка
-
-**Требования:** [PlatformIO Core](https://docs.platformio.org/en/latest/core/installation/) (CLI) или VS Code с расширением PlatformIO IDE; драйвер USB-UART (CH340/CP210x).
+## Сборка, тесты и прошивка
 
 ```bash
-git clone git@github.com:alexam3r/Smart.Home.Hall.git
-cd Smart.Home.Hall
-
-# если pio не в PATH:
 export PATH="$HOME/.platformio/penv/bin:$PATH"
 
-pio run                  # сборка
-pio run -t upload        # прошивка, 921600 бод
+pio test -e native       # unit-тесты чистой логики с ASan/UBSan
+pio run                  # сборка d1_mini
+pio run -t upload        # прошивка по USB (921600 бод)
 pio device monitor       # Serial 115200
 ```
 
-Полный цикл с монитором: `pio run -t upload -t monitor`.
+### Прошивка по воздуху (OTA)
 
-> Прошивка собрана полностью: датчики, свет, тёплый пол, MQTT и телеметрия. Легаси-файл остаётся эталоном поведения и в сборке не участвует. Результат испытаний — в [отчёте](docs/hardware-test-report.md); при изменениях повторите чек-лист.
-
-### Тесты
-
-Чистая логика (кривая, таймеры, гистерезис, JSON) проверяется на хосте:
+Подробная пошаговая инструкция, настройка `OTA_PASS` и разбор проблем с файрволом — в [`docs/ota-guide.md`](docs/ota-guide.md). Короткая команда (после первичной заливки с `OTA_PASS` по USB):
 
 ```bash
-pio test -e native
+pio run -e d1_mini -t upload --upload-port 192.168.X.Y --upload-flags="--auth=ВАШ_OTA_PASS"
 ```
 
 ### Секреты
 
-Wi-Fi и MQTT-учётные данные в код не коммитятся. В репозитории есть только шаблон `include/Secrets.h.example`; локально создайте `include/Secrets.h` (файл в `.gitignore`). Если файла нет, проект всё равно собирается с заглушками и предупреждением, но устройство не подключится к Wi-Fi/MQTT:
+Локальный файл `include/Secrets.h` (в `.gitignore`) создаётся из шаблона `include/Secrets.h.example`:
 
 ```cpp
 #define WIFI_SSID "your-ssid"
 #define WIFI_PASS "your-password"
 #define MQTT_USER "mqtt-user"
 #define MQTT_PASS "mqtt-password"
+#define OTA_PASS  "your-ota-password"
 ```
 
-## Структура репозитория
-
-```text
-.
-├── PRD.md             # ТЗ на рефакторинг (источник правды)
-├── README.md          # этот файл
-├── AGENTS.md          # правила для AI-агентов
-├── CLAUDE.md          # обёртка Claude Code → AGENTS.md
-├── platformio.ini     # env d1_mini + native, зависимости
-├── docs/
-│   ├── main.cpp       # легаси-монолит — эталон поведения
-│   ├── hall.yaml      # MQTT-пакет Home Assistant
-│   ├── hardware-test-report.md
-│   ├── freeze-analysis.md
-│   └── superpowers/   # план рефакторинга
-├── src/
-│   ├── main.cpp       # сборка модулей и loop
-│   ├── NetworkManager.cpp
-│   ├── core/          # SensorManager, LightController, FloorThermostat, TelemetryFormatter
-│   └── hal/           # ArduinoSensors, ArduinoPwm, ArduinoRelay
-├── include/           # Config.h, MqttTopics.h, NetworkManager.h, core/, hal/, Secrets.h.example
-├── test/              # native-тесты (smoke, sensors, cie, light, floor, telemetry)
-├── graphify-out/      # архитектурный граф (graph.json, GRAPH_REPORT.md)
-├── _Ф1_верх.gbr       # Gerber верхнего слоя платы
-└── .vscode/           # настройки PlatformIO IDE
-```
-
-## Рефакторинг
-
-Монолит `docs/main.cpp` разбивается на модули: `Config`, `Secrets`, `NetworkManager`, `LightController`, `FloorThermostat`, `SensorManager`, `Telemetry`. Причина зависаний анимации — блокирующие чтения датчиков (DS18B20 до 750 мс, AM2320 до ~600 мс при сбоях): в новой прошивке опрос асинхронный, а фейдер считается по прошедшему времени.
-
-| № | Блок | Статус |
-|---|---|---|
-| 1 | Инфраструктура: `platformio.ini`, `Secrets.h` + шаблон, `.gitignore`, каркас | ✅ |
-| 2 | Датчики и устранение блокировок | ✅ |
-| 3 | Свет: `LightController`, таблица CIE1931 в `PROGMEM` | ✅ |
-| 4 | Тёплый пол: `FloorThermostat` | ✅ |
-| 5 | Сеть, MQTT и телеметрия | ✅ |
-
-Порядок работы и критерии готовности — в [`AGENTS.md`](AGENTS.md), §9 и §12. Полные требования — в [`PRD.md`](PRD.md).
-
-## Для AI-агентов
-
-Если вы работаете в Claude Code — начните с [`CLAUDE.md`](CLAUDE.md): он импортирует [`AGENTS.md`](AGENTS.md). Порядок чтения: README → AGENTS → PRD → [`docs/freeze-analysis.md`](docs/freeze-analysis.md) → [план](docs/superpowers/plans/2026-10-20-argon-refactoring.md) → [`graphify-out/GRAPH_REPORT.md`](graphify-out/GRAPH_REPORT.md).
-
-Рефакторинг Argon завершён, код в `main`; 42 native-тестов, прошивка испытана на железе 2026-10-20 (замечаний нет). Проект заморожен. Секреты — только в локальном `include/Secrets.h`.
+Без `include/Secrets.h` прошивка собирается с заглушками и предупреждением (используется в GitHub Actions CI).
 
 ## Документация
 
-- [`PRD.md`](PRD.md) — техническое задание и бизнес-логика.
-- [`AGENTS.md`](AGENTS.md) — правила для AI-агентов, инварианты, workflow.
-- [`CLAUDE.md`](CLAUDE.md) — входная точка для Claude Code.
-- [`docs/main.cpp`](docs/main.cpp) — текущая рабочая прошивка (легаси).
+- [`AGENTS.md`](AGENTS.md) — правила разработки, инварианты и контекст для AI-агентов (единый источник; `CLAUDE.md` импортирует его).
+- [`PRD.md`](PRD.md) — техническое задание и принятые архитектурные решения.
+- [`docs/ota-guide.md`](docs/ota-guide.md) — пошаговая инструкция прошивки по Wi-Fi (OTA).
 - [`docs/hall.yaml`](docs/hall.yaml) — пакет Home Assistant.
-- [`docs/hardware-test-report.md`](docs/hardware-test-report.md) — результаты испытаний на железе.
-- [`docs/freeze-analysis.md`](docs/freeze-analysis.md) — разбор причин зависаний анимации на 1–2 с.
-- [`docs/superpowers/plans/2026-10-20-argon-refactoring.md`](docs/superpowers/plans/2026-10-20-argon-refactoring.md) — план реализации рефакторинга.
-- [`graphify-out/GRAPH_REPORT.md`](graphify-out/GRAPH_REPORT.md) — архитектурный граф проекта (graphify).
+- [`graphify-out/GRAPH_REPORT.md`](graphify-out/GRAPH_REPORT.md) — архитектурный граф проекта.
+- [`docs/superpowers/plans/2026-12-13-neon-refactoring.md`](docs/superpowers/plans/2026-12-13-neon-refactoring.md) — план итерации Neon.

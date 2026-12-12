@@ -95,9 +95,11 @@ void NetworkManager::update(uint64_t now) {
             client_.setServer(gw, cfg::MQTT_PORT);
             Serial.printf("[NET] MQTT connect %s:%u... ", gw.toString().c_str(),
                           static_cast<unsigned>(cfg::MQTT_PORT));
-            if (client_.connect(clientId_, mqttUser_, mqttPassword_)) {
+            if (client_.connect(clientId_, mqttUser_, mqttPassword_, mqtt::AVAILABILITY, 0, true,
+                                "offline")) {
                 Serial.println(F("OK"));
                 lost_ = false;
+                client_.publish(mqtt::AVAILABILITY, "online", true);
                 const bool firstConnect = !everConnected_;
                 everConnected_ = true;
                 if (!firstConnect) {
@@ -117,6 +119,10 @@ void NetworkManager::update(uint64_t now) {
 
 bool NetworkManager::connected() {
     return WiFi.status() == WL_CONNECTED && client_.connected();
+}
+
+bool NetworkManager::wifiConnected() const {
+    return WiFi.status() == WL_CONNECTED;
 }
 
 bool NetworkManager::publish(const char* topic, const char* payload, bool retained) {

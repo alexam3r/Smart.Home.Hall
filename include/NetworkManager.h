@@ -26,6 +26,7 @@ public:
     void update(uint64_t now);
 
     bool connected();
+    bool wifiConnected() const;
     bool publish(const char* topic, const char* payload, bool retained) override;
     uint32_t reconnectCount() const { return reconnectCount_; }
 

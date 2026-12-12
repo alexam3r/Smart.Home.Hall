@@ -1,4 +1,9 @@
 #include <Arduino.h>
+#include <ESP8266WiFi.h>
+#include <user_interface.h>
+
+#include <cmath>
+#include <cstring>
 
 #include "Config.h"
 #include "MqttTopics.h"
@@ -9,14 +14,21 @@
 #warning "include/Secrets.h not found - using placeholders from Secrets.h.example"
 #include "Secrets.h.example"
 #endif
+#ifndef OTA_PASS
+#define OTA_PASS ""
+#endif
+#include "core/DiagFormatter.h"
 #include "core/FloorThermostat.h"
 #include "core/LightController.h"
+#include "core/RtcState.h"
 #include "core/StatePublisher.h"
 #include "core/TelemetryFormatter.h"
 #include "core/TimeUtils.h"
 #include "hal/ArduinoPwm.h"
 #include "hal/ArduinoRelay.h"
 #include "hal/ArduinoSensors.h"
+#include "hal/EspRtcStorage.h"
+#include "hal/OtaManager.h"
 
 namespace {
 
@@ -53,6 +65,13 @@ constexpr FloorConfig kFloorConfig{
     cfg::FLOOR_MIN_TARGET_C,
     cfg::FLOOR_MAX_TARGET_C,
     cfg::FLOOR_HARD_MAX_TEMP_C,
+    cfg::FLOOR_USE_TPI,
+    cfg::FLOOR_TPI_WINDOW_MS,
+    cfg::FLOOR_TPI_MIN_SWITCH_MS,
+    cfg::FLOOR_TPI_PROP_BAND_C,
+    cfg::FLOOR_RUNAWAY_MARGIN_C,
+    cfg::FLOOR_NO_HEAT_TIMEOUT_MS,
+    cfg::FLOOR_NO_HEAT_MIN_RISE_C,
 };
 
 StatePublisher statePublisher;
@@ -132,12 +151,19 @@ private:
 ArduinoPwm pwm;
 ArduinoRelay relay;
 ArduinoSensors sensorBus;
+EspRtcStorage rtcStorage;
+OtaManager otaManager;
 
 SerialLightObserver lightObserver;
 SerialFloorObserver floorObserver;
 
 LightController light(pwm, lightObserver, kLightConfig, 0);
 FloorThermostat floorThermostat(relay, floorObserver, kFloorConfig, 0);
+
+void safeShutdownOutputs() {
+    relay.writeRelay(false);
+    pwm.writeDuty(0);
+}
 
 class NetworkEvents : public INetworkEvents {
 public:
@@ -152,9 +178,16 @@ public:
     }
 
     void onWatchdogReboot() override {
-        // Безопасное отключение нагрузок перед программной перезагрузкой.
-        relay.writeRelay(false);
-        pwm.writeDuty(0);
+        // Сохраняем пользовательские настройки в RTC (переживут soft-reboot, но не обрыв питания).
+        rtc_state::Settings settings{};
+        settings.targetTempTenths =
+            static_cast<int16_t>(std::lround(floorThermostat.target() * 10.0f));
+        settings.lightMotionMode = light.motionMode();
+        settings.floorMotionMode = floorThermostat.motionMode();
+        (void)rtcStorage.save(settings, true);
+
+        // Безопасное отключение нагрузок перед перезагрузкой.
+        safeShutdownOutputs();
     }
 
 private:
@@ -168,10 +201,15 @@ NetworkManager network(commandSink, networkEvents, WIFI_SSID, WIFI_PASS, MQTT_US
 
 SensorManager sensors(sensorBus, 0, kSensorConfig);
 
+char resetReasonBuf[32] = "unknown";
+bool otaStarted = false;
+uint32_t maxLoopUs = 0;
+
 uint64_t lastSensorLogMs = 0;
 uint32_t lastFloorSampleSeq = 0;
 bool lastFloorValid = false;
 uint64_t lastTelemetryMs = 0;
+uint64_t lastDiagMs = 0;
 
 void publishTelemetry(uint64_t now, const SensorSnapshot& snapshot) {
     TelemetryData data{};
@@ -200,6 +238,46 @@ void publishTelemetry(uint64_t now, const SensorSnapshot& snapshot) {
     network.publish(mqtt::TELEMETRY_STATE, buffer, false);
 }
 
+void publishDiag(uint64_t now, const SensorSnapshot& snapshot) {
+    DiagData diag{};
+    diag.fwVersion = cfg::FW_VERSION;
+    diag.resetReason = resetReasonBuf;
+    diag.maxLoopUs = maxLoopUs;
+    diag.wifiRssi = WiFi.RSSI();
+    diag.mqttReconnects = network.reconnectCount();
+    diag.dsErrors = snapshot.floorErrorCount;
+    diag.amErrors = snapshot.airErrorCount;
+    diag.tpiDutyPct = floorThermostat.tpiDutyPct();
+    diag.thermalFault = thermalFaultName(floorThermostat.thermalFault());
+    diag.uptimeS = now / 1000ULL;
+    diag.heapBytes = ESP.getFreeHeap();
+
+    char buffer[cfg::TELEMETRY_BUFFER_SIZE];
+    formatDiag(diag, buffer, sizeof(buffer));
+    if (network.publish(mqtt::DIAG_STATE, buffer, false)) {
+        maxLoopUs = 0;
+    }
+}
+
+void restoreSettingsAfterWatchdog(uint64_t now) {
+    const rst_info* info = ESP.getResetInfoPtr();
+    const bool isSoftRestart = info != nullptr && info->reason == REASON_SOFT_RESTART;
+
+    rtc_state::Settings saved{};
+    bool wasWatchdog = false;
+    if (isSoftRestart && rtcStorage.load(saved, wasWatchdog) && wasWatchdog) {
+        const float targetC = static_cast<float>(saved.targetTempTenths) / 10.0f;
+        floorThermostat.setTarget(targetC, now);
+        light.setMotionMode(saved.lightMotionMode, now);
+        floorThermostat.setMotionMode(saved.floorMotionMode, now);
+        Serial.printf_P(PSTR("[RTC] restored after watchdog: target=%.1fC lightMD=%d floorMD=%d\n"),
+                        static_cast<double>(targetC), static_cast<int>(saved.lightMotionMode),
+                        static_cast<int>(saved.floorMotionMode));
+    }
+    // Всегда очищаем флаг после старта, чтобы внезапный сброс не восстанавливал старое состояние.
+    rtcStorage.clear();
+}
+
 }  // namespace
 
 void setup() {
@@ -207,20 +285,39 @@ void setup() {
     pwm.begin();
     Serial.begin(115200);
 
+    // Сохраняем причину перезагрузки один раз на старте (без String в loop()).
+    const String reason = ESP.getResetReason();
+    std::strncpy(resetReasonBuf, reason.c_str(), sizeof(resetReasonBuf) - 1);
+    resetReasonBuf[sizeof(resetReasonBuf) - 1] = '\0';
+
     pinMode(cfg::PIN_PIR, INPUT);
     sensorBus.begin();
 
+    const uint64_t bootNow = nowMs();
+    restoreSettingsAfterWatchdog(bootNow);
+
     commandSink.attach(&light, &floorThermostat);
     networkEvents.attach(&network);
-    network.begin(nowMs());
+    network.begin(bootNow);
 
-    Serial.printf_P(PSTR("[SYS] %s ready\n"), cfg::FW_VERSION);
+    Serial.printf_P(PSTR("[SYS] %s ready (reset=%s)\n"), cfg::FW_VERSION, resetReasonBuf);
 }
 
 void loop() {
+    const uint32_t iterStartUs = micros();
     uint64_t now = nowMs();
 
     network.update(now);
+
+    // Запускаем OTA один раз после поднятия Wi-Fi, чтобы mDNS и UDP гарантированно связались.
+    if (!otaStarted && network.wifiConnected()) {
+        otaStarted = true;
+        otaManager.begin(cfg::OTA_HOSTNAME, OTA_PASS, safeShutdownOutputs);
+    }
+    if (otaStarted) {
+        otaManager.handle();
+    }
+
     // В MQTT-callback время могло уйти вперёд — обновляем now,
     // чтобы не передать контроллерам устаревшую метку.
     now = nowMs();
@@ -263,15 +360,29 @@ void loop() {
         publishTelemetry(now, snapshot);
     }
 
+    if (argon::elapsedMs(now, lastDiagMs) >= cfg::DIAG_INTERVAL_MS) {
+        lastDiagMs = now;
+        publishDiag(now, snapshot);
+    }
+
     if (argon::elapsedMs(now, lastSensorLogMs) >= cfg::SENSOR_LOG_INTERVAL_MS) {
         lastSensorLogMs = now;
-        Serial.printf_P(PSTR("[SENS] floor=%.1fC raw=%.1fC valid=%d air=%.1fC/%.1f%% valid=%d pir=%d\n"),
-                      static_cast<double>(snapshot.floorTempC),
-                      static_cast<double>(snapshot.floorLastReadC),
-                      static_cast<int>(snapshot.floorValid),
-                      static_cast<double>(snapshot.airTempC),
-                      static_cast<double>(snapshot.airHumPct),
-                      static_cast<int>(snapshot.airValid),
-                      static_cast<int>(snapshot.pirRaw));
+        Serial.printf_P(
+            PSTR("[SENS] floor=%.1fC raw=%.1fC valid=%d air=%.1fC/%.1f%% valid=%d pir=%d "
+                 "tpi=%u%% fault=%s\n"),
+            static_cast<double>(snapshot.floorTempC),
+            static_cast<double>(snapshot.floorLastReadC),
+            static_cast<int>(snapshot.floorValid),
+            static_cast<double>(snapshot.airTempC),
+            static_cast<double>(snapshot.airHumPct),
+            static_cast<int>(snapshot.airValid),
+            static_cast<int>(snapshot.pirRaw),
+            static_cast<unsigned>(floorThermostat.tpiDutyPct()),
+            thermalFaultName(floorThermostat.thermalFault()));
+    }
+
+    const uint32_t iterUs = static_cast<uint32_t>(micros() - iterStartUs);
+    if (iterUs > maxLoopUs) {
+        maxLoopUs = iterUs;
     }
 }

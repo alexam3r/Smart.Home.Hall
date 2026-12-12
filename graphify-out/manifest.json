@@ -12,27 +12,27 @@
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1792527889.0279956,
-    "seen": 1792527901.3647249,
-    "ast_hash": "8f8dff0cc17ffaf5ef2befa056625617",
+    "mtime": 1797113985.9367666,
+    "seen": 1797114033.3038278,
+    "ast_hash": "cb35b57a1c87be2190d28276cd614807",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1792527889.0281513,
-    "seen": 1792527901.3647287,
-    "ast_hash": "4761b4575a69bfdc49cb7088237d3d6c",
+    "mtime": 1797113985.915766,
+    "seen": 1797114033.3038287,
+    "ast_hash": "77a36990224a1214f6e5fc56b2b33f90",
     "semantic_hash": ""
   },
   "PRD.md": {
-    "mtime": 1792517137.0311217,
-    "seen": 1792517167.7114186,
-    "ast_hash": "47c096f0385a33b380b2134db1255e6c",
+    "mtime": 1797113986.0067682,
+    "seen": 1797114033.3038294,
+    "ast_hash": "19b9e2fc66f1a389de503dbe6e74fc18",
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1792527889.026757,
-    "seen": 1792527901.3647332,
-    "ast_hash": "426964317c264937fdeeadbb7c001716",
+    "mtime": 1797113985.9784553,
+    "seen": 1797114033.3038306,
+    "ast_hash": "56ed577538fa2fbb9aa4203b625ba7ca",
     "semantic_hash": ""
   },
   "docs/freeze-analysis.md": {
@@ -60,9 +60,9 @@
     "semantic_hash": ""
   },
   "src/main.cpp": {
-    "mtime": 1797113797.8853426,
-    "seen": 1797113822.0231462,
-    "ast_hash": "cd283e65f8e1d1dc9d4d03529232d61c",
+    "mtime": 1797114020.4475327,
+    "seen": 1797114033.3038144,
+    "ast_hash": "bead0aa686b599adb9e763043261c72f",
     "semantic_hash": ""
   },
   "test/test_smoke/test_smoke.cpp": {
@@ -162,9 +162,9 @@
     "semantic_hash": ""
   },
   "include/core/FloorThermostat.h": {
-    "mtime": 1797113598.1658843,
-    "seen": 1797113709.29922,
-    "ast_hash": "e90627f603b9820140db435eeac66d7e",
+    "mtime": 1797113921.7842574,
+    "seen": 1797114033.3037858,
+    "ast_hash": "f4661771025e0f55143f680a85e499f6",
     "semantic_hash": ""
   },
   "include/hal/ArduinoRelay.h": {
@@ -174,9 +174,9 @@
     "semantic_hash": ""
   },
   "src/core/FloorThermostat.cpp": {
-    "mtime": 1797113598.1818845,
-    "seen": 1797113709.2992594,
-    "ast_hash": "8153b30c0fb9d26afaf5d497e358a160",
+    "mtime": 1797113929.4374375,
+    "seen": 1797114033.3038034,
+    "ast_hash": "0f7bdce0ca89e5759f591b6f5509988c",
     "semantic_hash": ""
   },
   "src/hal/ArduinoRelay.cpp": {
@@ -186,15 +186,15 @@
     "semantic_hash": ""
   },
   "test/test_floor/test_floor.cpp": {
-    "mtime": 1797113645.0679028,
-    "seen": 1797113709.2992904,
-    "ast_hash": "5e9a142a95bb6f4b63945b4ff65961ff",
+    "mtime": 1797113944.6527953,
+    "seen": 1797114033.3038192,
+    "ast_hash": "809bbe8429f4c0282211b25e2792fe5f",
     "semantic_hash": ""
   },
   "include/NetworkManager.h": {
-    "mtime": 1797113657.3571699,
-    "seen": 1797113709.2992055,
-    "ast_hash": "6c1c2e0f387370edc7addf475458d95f",
+    "mtime": 1797113890.8435295,
+    "seen": 1797114033.3037803,
+    "ast_hash": "70a747de18e567a8eec8de24cd942244",
     "semantic_hash": ""
   },
   "include/core/TelemetryFormatter.h": {
@@ -204,9 +204,9 @@
     "semantic_hash": ""
   },
   "src/NetworkManager.cpp": {
-    "mtime": 1797113657.37017,
-    "seen": 1797113709.2992518,
-    "ast_hash": "b986296e87dc5d2926073541ca56b858",
+    "mtime": 1797113890.8935306,
+    "seen": 1797114033.3037992,
+    "ast_hash": "161139d7526056c17c50ae8d47c94f40",
     "semantic_hash": ""
   },
   "src/core/TelemetryFormatter.cpp": {
@@ -228,9 +228,9 @@
     "semantic_hash": ""
   },
   "docs/hall.yaml": {
-    "mtime": 1797113378.2871084,
-    "seen": 1797113392.5406232,
-    "ast_hash": "32f5877c8124a6b6b3aca13ff3eb431a",
+    "mtime": 1797113890.9225314,
+    "seen": 1797114033.3037744,
+    "ast_hash": "dba54024c096b38390e0a1f26db9ac9c",
     "semantic_hash": ""
   },
   "docs/hardware-test-report.md": {
@@ -309,6 +309,78 @@
     "mtime": 1797113631.4516072,
     "seen": 1797113709.2992857,
     "ast_hash": "3a142b0309b87fa169e24f1b641640fa",
+    "semantic_hash": ""
+  },
+  ".github/workflows/ci.yml": {
+    "mtime": 1797113890.947532,
+    "seen": 1797114033.3037653,
+    "ast_hash": "55ea824112c82a4f0421f8c6c31b7aba",
+    "semantic_hash": ""
+  },
+  "include/core/DiagFormatter.h": {
+    "mtime": 1797113895.1516309,
+    "seen": 1797114033.3037841,
+    "ast_hash": "00883561fa2e9c1a86ff830ce854d1af",
+    "semantic_hash": ""
+  },
+  "include/core/RtcState.h": {
+    "mtime": 1797113882.0413225,
+    "seen": 1797114033.3037882,
+    "ast_hash": "9a43a2f306222d5aa445530f55e40753",
+    "semantic_hash": ""
+  },
+  "include/hal/EspRtcStorage.h": {
+    "mtime": 1797113892.2765632,
+    "seen": 1797114033.303797,
+    "ast_hash": "12a401684964816d23b676ae31b2f5dc",
+    "semantic_hash": ""
+  },
+  "include/hal/OtaManager.h": {
+    "mtime": 1797113899.3317292,
+    "seen": 1797114033.303798,
+    "ast_hash": "ff80bdba9953b0568ae1fdbd593835e3",
+    "semantic_hash": ""
+  },
+  "src/core/DiagFormatter.cpp": {
+    "mtime": 1797113895.156631,
+    "seen": 1797114033.3038027,
+    "ast_hash": "0c0bd14b0847f47f2c5f2788541554f2",
+    "semantic_hash": ""
+  },
+  "src/core/RtcState.cpp": {
+    "mtime": 1797113888.7774808,
+    "seen": 1797114033.303806,
+    "ast_hash": "83cf776f09c78780be051f5bbafad3d4",
+    "semantic_hash": ""
+  },
+  "src/hal/EspRtcStorage.cpp": {
+    "mtime": 1797113892.2835634,
+    "seen": 1797114033.3038123,
+    "ast_hash": "60b2ba0c3ab6a856f05c3b7d3efb6b00",
+    "semantic_hash": ""
+  },
+  "src/hal/OtaManager.cpp": {
+    "mtime": 1797113899.3367293,
+    "seen": 1797114033.3038137,
+    "ast_hash": "838411bf458ad954008e2660baf90f8f",
+    "semantic_hash": ""
+  },
+  "test/test_diag/test_diag.cpp": {
+    "mtime": 1797113904.4328492,
+    "seen": 1797114033.3038182,
+    "ast_hash": "1d6a8e6ad5b72c015e60bce40c8f837c",
+    "semantic_hash": ""
+  },
+  "test/test_rtc_state/test_rtc_state.cpp": {
+    "mtime": 1797113898.8837187,
+    "seen": 1797114033.303822,
+    "ast_hash": "cb3edf6d68d6c97d57b996cc8272a675",
+    "semantic_hash": ""
+  },
+  "docs/ota-guide.md": {
+    "mtime": 1797113890.9755325,
+    "seen": 1797114033.303834,
+    "ast_hash": "c611a5e0c64e6ba91027f5a96f5f9311",
     "semantic_hash": ""
   }
 }

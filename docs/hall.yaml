@@ -1,10 +1,10 @@
 # ============================================================
-# ПАКЕТ: КОРИДОР (контроллер ESP8266-SmartHall)
-# Свет, тёплый пол, климат-датчики, датчик движения.
+# ПАКЕТ: КОРИДОР (контроллер ESP8266-SmartHall, итерация Neon)
+# Свет, тёплый пол, климат-датчики, датчик движения, диагностика.
 #
 # Датчики читают JSON-телеметрию home/hall/state (каждые 10 с):
-# air_temp, air_hum, floor_temp. Отдельных топиков температур
-# прошивка не публикует — это осознанное решение (см. README).
+# air_temp, air_hum, floor_temp. Диагностика идёт в home/hall/diag
+# каждые 60 с; доступность (LWT) — home/hall/availability.
 # ============================================================
 
 mqtt:
@@ -21,6 +21,10 @@ mqtt:
       brightness_scale: 100
       payload_on: "ON"
       payload_off: "OFF"
+      availability: &hall_availability
+        - topic: "home/hall/availability"
+          payload_available: "online"
+          payload_not_available: "offline"
       device: &hall_device
         identifiers: "hallway_esp8266_node"
         name: "Контроллер Коридора"
@@ -38,6 +42,7 @@ mqtt:
       payload_on: "ON"
       payload_off: "OFF"
       icon: "mdi:motion-sensor"
+      availability: *hall_availability
       device: *hall_device
 
     # --- Реакция ПОЛА на движение ---
@@ -48,6 +53,7 @@ mqtt:
       payload_on: "ON"
       payload_off: "OFF"
       icon: "mdi:motion-sensor-off"
+      availability: *hall_availability
       device: *hall_device
 
   # ---------- ДАТЧИКИ ----------
@@ -59,6 +65,7 @@ mqtt:
       device_class: temperature
       unit_of_measurement: "°C"
       state_class: measurement
+      availability: *hall_availability
       device: *hall_device
 
     - name: "Влажность Коридор"
@@ -68,6 +75,7 @@ mqtt:
       device_class: humidity
       unit_of_measurement: "%"
       state_class: measurement
+      availability: *hall_availability
       device: *hall_device
 
     - name: "Температура пола"
@@ -77,6 +85,47 @@ mqtt:
       device_class: temperature
       unit_of_measurement: "°C"
       state_class: measurement
+      availability: *hall_availability
+      device: *hall_device
+
+    # --- Диагностика контроллера (home/hall/diag, раз в 60 с) ---
+    - name: "Коридор: Wi-Fi RSSI"
+      unique_id: hall_diag_rssi
+      state_topic: "home/hall/diag"
+      value_template: "{{ value_json.wifi_rssi }}"
+      device_class: signal_strength
+      unit_of_measurement: "dBm"
+      entity_category: diagnostic
+      availability: *hall_availability
+      device: *hall_device
+
+    - name: "Коридор: Макс. цикл loop"
+      unique_id: hall_diag_max_loop_us
+      state_topic: "home/hall/diag"
+      value_template: "{{ value_json.max_loop_us }}"
+      unit_of_measurement: "µs"
+      entity_category: diagnostic
+      icon: "mdi:speedometer"
+      availability: *hall_availability
+      device: *hall_device
+
+    - name: "Коридор: Мощность пола (TPI)"
+      unique_id: hall_diag_tpi_duty
+      state_topic: "home/hall/diag"
+      value_template: "{{ value_json.tpi_duty }}"
+      unit_of_measurement: "%"
+      entity_category: diagnostic
+      icon: "mdi:heating-coil"
+      availability: *hall_availability
+      device: *hall_device
+
+    - name: "Коридор: Авария пола"
+      unique_id: hall_diag_thermal_fault
+      state_topic: "home/hall/diag"
+      value_template: "{{ value_json.thermal_fault }}"
+      entity_category: diagnostic
+      icon: "mdi:alert-outline"
+      availability: *hall_availability
       device: *hall_device
 
   # ---------- ТЕРМОСТАТ (ТЁПЛЫЙ ПОЛ) ----------
@@ -122,6 +171,7 @@ mqtt:
       temp_step: 1
       precision: 0.1
 
+      availability: *hall_availability
       device: *hall_device
 
   # ---------- БИНАРНЫЕ ДАТЧИКИ ----------
@@ -133,4 +183,5 @@ mqtt:
       payload_on: "ON"
       payload_off: "OFF"
       device_class: motion
+      availability: *hall_availability
       device: *hall_device

@@ -369,6 +369,141 @@ void test_long_uptime_over_50_days_respects_timeouts() {
     TEST_ASSERT_FALSE(floor.heat());
 }
 
+void test_tpi_full_half_zero_duty_and_window_switching() {
+    FakeRelay relay;
+    FakeObserver observer;
+    constexpr FloorConfig kTpiCfg{
+        0.5f, 3600000, 3600000, 90000, 30.0f, 25.0f, 35.0f, 42.0f,
+        true, 300000,  15000,   2.0f,  1.5f,  1500000, 0.2f,
+    };
+    FloorThermostat floor(relay, observer, kTpiCfg, 0);
+    floor.setMaster(true, 0);
+
+    // Ниже target - 1.0 °C: полная мощность 100%.
+    floor.onSample(28.5f, 0);
+    TEST_ASSERT_EQUAL_UINT8(100, floor.tpiDutyPct());
+    TEST_ASSERT_TRUE(floor.heat());
+
+    // Ровно на уставке: 50% (включён первую половину 5-минутного окна, выключен вторую).
+    floor.onSample(30.0f, 0);
+    TEST_ASSERT_EQUAL_UINT8(50, floor.tpiDutyPct());
+    TEST_ASSERT_TRUE(floor.heat());
+
+    floor.onSample(30.0f, 149999);
+    TEST_ASSERT_TRUE(floor.heat());
+
+    floor.onSample(30.0f, 150000);
+    TEST_ASSERT_FALSE(floor.heat());
+
+    floor.onSample(30.0f, 299999);
+    TEST_ASSERT_FALSE(floor.heat());
+
+    // Следующее 5-минутное окно: снова включается на первой половине.
+    floor.onSample(30.0f, 300000);
+    TEST_ASSERT_TRUE(floor.heat());
+
+    // Выше target + 1.0 °C: мощность 0%.
+    floor.onSample(31.5f, 310000);
+    TEST_ASSERT_EQUAL_UINT8(0, floor.tpiDutyPct());
+    TEST_ASSERT_FALSE(floor.heat());
+
+    // Ограничение минимального переключения (tpiMinSwitchMs = 15 с):
+    // при 4% (onTime = 12 с < 15 с) реле остаётся выключенным даже в начале нового окна.
+    floor.onSample(30.92f, 600000);
+    TEST_ASSERT_EQUAL_UINT8(4, floor.tpiDutyPct());
+    TEST_ASSERT_FALSE(floor.heat());
+
+    // При 96% (offTime = 12 с < 15 с) реле остаётся включённым даже в конце окна.
+    floor.onSample(29.08f, 895000);
+    TEST_ASSERT_EQUAL_UINT8(96, floor.tpiDutyPct());
+    TEST_ASSERT_TRUE(floor.heat());
+}
+
+void test_fault_overheat_sets_and_clears() {
+    FakeRelay relay;
+    FakeObserver observer;
+    FloorThermostat floor(relay, observer, kCfg, 0);
+
+    floor.setMaster(true, 0);
+    TEST_ASSERT_TRUE(floor.setTarget(35.0f, 0));
+    floor.onSample(34.0f, 0);
+    TEST_ASSERT_TRUE(floor.heat());
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ThermalFault::None),
+                            static_cast<uint8_t>(floor.thermalFault()));
+
+    floor.onSample(42.0f, 100);
+    TEST_ASSERT_FALSE(floor.heat());
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ThermalFault::Overheat),
+                            static_cast<uint8_t>(floor.thermalFault()));
+    TEST_ASSERT_EQUAL_STRING("overheat", thermalFaultName(floor.thermalFault()));
+
+    // В зоне гистерезиса 41.5 °C ошибка перегрева ещё удерживается.
+    floor.onSample(41.5f, 200);
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ThermalFault::Overheat),
+                            static_cast<uint8_t>(floor.thermalFault()));
+
+    // Охлаждение до 40.5 °C (< 42.0 - 1.0) сбрасывает ошибку.
+    floor.onSample(40.5f, 300);
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ThermalFault::None),
+                            static_cast<uint8_t>(floor.thermalFault()));
+    TEST_ASSERT_EQUAL_STRING("none", thermalFaultName(floor.thermalFault()));
+}
+
+void test_fault_ssr_stuck_on_detects_rise_when_relay_off() {
+    FakeRelay relay;
+    FakeObserver observer;
+    FloorThermostat floor(relay, observer, kLong, 0);
+
+    floor.setMaster(true, 0);
+    floor.onSample(29.0f, 0);
+    TEST_ASSERT_TRUE(floor.heat());
+
+    floor.onSample(31.0f, 1000);
+    TEST_ASSERT_FALSE(floor.heat());
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ThermalFault::None),
+                            static_cast<uint8_t>(floor.thermalFault()));
+
+    // Продолжающийся рост > target + hysteresis + runawayMargin (32.0 °C) и >= +0.5 °C.
+    floor.onSample(32.5f, 2000);
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ThermalFault::SsrStuckOn),
+                            static_cast<uint8_t>(floor.thermalFault()));
+    TEST_ASSERT_EQUAL_STRING("ssr_stuck_on", thermalFaultName(floor.thermalFault()));
+
+    // Охлаждение ниже target + hysteresis сбрасывает ошибку.
+    floor.onSample(30.4f, 3000);
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ThermalFault::None),
+                            static_cast<uint8_t>(floor.thermalFault()));
+}
+
+void test_fault_heater_no_response_after_timeout_and_clears_on_rise() {
+    FakeRelay relay;
+    FakeObserver observer;
+    constexpr FloorConfig kNoHeatCfg{
+        0.5f, 3600000, 3600000, 3600000, 30.0f, 25.0f, 35.0f, 42.0f,
+    };
+    FloorThermostat floor(relay, observer, kNoHeatCfg, 0);
+
+    floor.setMaster(true, 0);
+    floor.onSample(25.0f, 0);
+    TEST_ASSERT_TRUE(floor.heat());
+    TEST_ASSERT_EQUAL_UINT8(100, floor.tpiDutyPct());
+
+    floor.onSample(25.1f, 1499999);
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ThermalFault::None),
+                            static_cast<uint8_t>(floor.thermalFault()));
+
+    // 25 минут на 100% мощности при росте всего +0.1 °C (< 0.2 °C) -> HeaterNoResponse.
+    floor.onSample(25.1f, 1500000);
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ThermalFault::HeaterNoResponse),
+                            static_cast<uint8_t>(floor.thermalFault()));
+    TEST_ASSERT_EQUAL_STRING("heater_no_response", thermalFaultName(floor.thermalFault()));
+
+    // Последующий рост на +0.3 °C от старта (>= 0.2 °C) сбрасывает ошибку.
+    floor.onSample(25.3f, 1560000);
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ThermalFault::None),
+                            static_cast<uint8_t>(floor.thermalFault()));
+}
+
 }  // namespace
 
 int main(int, char **) {
@@ -392,5 +527,9 @@ int main(int, char **) {
     RUN_TEST(test_hard_max_temp_turns_heat_off_unconditionally);
     RUN_TEST(test_motion_mode_notifies_observer);
     RUN_TEST(test_long_uptime_over_50_days_respects_timeouts);
+    RUN_TEST(test_tpi_full_half_zero_duty_and_window_switching);
+    RUN_TEST(test_fault_overheat_sets_and_clears);
+    RUN_TEST(test_fault_ssr_stuck_on_detects_rise_when_relay_off);
+    RUN_TEST(test_fault_heater_no_response_after_timeout_and_clears_on_rise);
     return UNITY_END();
 }
